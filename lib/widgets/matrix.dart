@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -328,6 +329,7 @@ class MatrixState extends State<Matrix> {
   }
 
   Future<void> initMatrix() async {
+    MacosDesktop.init();
     if (PlatformInfos.isMobile) {
       backgroundPush = BackgroundPush(
         this,
@@ -365,13 +367,19 @@ class MatrixState extends State<Matrix> {
           ),
           windows: ClientManager.windowsNotificationSettings,
           macOS: PlatformInfos.isMacOS
-              ? macosNotificationSettings(L10n.of(context))
+              ? macosNotificationSettings(
+                  await lookupL10n(PlatformDispatcher.instance.locale),
+                )
               : const DarwinInitializationSettings(),
           iOS: const DarwinInitializationSettings(),
           android: const AndroidInitializationSettings('notifications_icon'),
         ),
         onDidReceiveNotificationResponse: (response) {
-          if (PlatformInfos.isMacOS) MacosDesktop.showWindow();
+          if (PlatformInfos.isMacOS &&
+              response.notificationResponseType ==
+                  NotificationResponseType.selectedNotification) {
+            MacosDesktop.showWindow();
+          }
           notificationTap(
             response,
             clients: widget.clients,
@@ -381,7 +389,6 @@ class MatrixState extends State<Matrix> {
         },
       );
     }
-    MacosDesktop.init();
 
     for (final c in widget.clients) {
       _registerSubs(c.clientName);

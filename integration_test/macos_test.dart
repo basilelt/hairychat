@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,7 +63,8 @@ void main() {
 
     await _setTheme(widgetTester, ThemeMode.dark);
     await _shot(widgetTester, '04_notification_settings_dark');
-    await tester.goBack();
+    FluffyChatApp.router.go('/rooms/settings');
+    await widgetTester.pumpAndSettle();
     await _shot(widgetTester, '05_settings_dark');
 
     await tester.tapOn(ChatFlows.groupChatName);

@@ -99,7 +99,7 @@ Future<void> showLocalNotification(
       : '${client.clientName}_$roomId'.hashCode;
 
   final macosAvatar = PlatformInfos.isMacOS
-      ? await client.getIosNotificationAvatar(avatarUrl)
+      ? await client.getIosNotificationAvatar(avatarUrl).catchError((_) => null)
       : null;
 
   if (kIsWeb && AppSettings.webNotificationSound.value) _audioPlayer.play();
