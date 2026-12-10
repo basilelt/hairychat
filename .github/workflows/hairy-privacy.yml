@@ -1,0 +1,46 @@
+name: Hairy privacy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Commits not in upstream
+        id: range
+        run: |
+          git remote add upstream https://github.com/krille-chan/fluffychat.git
+          git fetch --quiet --no-tags upstream main
+          echo "base=$(git merge-base HEAD upstream/main)" >> "$GITHUB_OUTPUT"
+      - name: Gitleaks
+        env:
+          VERSION: 8.30.1
+          BASE: ${{ steps.range.outputs.base }}
+        run: |
+          curl -fsSL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o sums.txt "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_checksums.txt"
+          grep " gitleaks_${VERSION}_linux_x64.tar.gz$" sums.txt | sed 's/ .*/  gl.tgz/' | sha256sum -c -
+          tar xzf gl.tgz gitleaks
+          ./gitleaks git --no-banner --redact --log-opts="${BASE}..HEAD" .
+      - name: Private patterns
+        env:
+          PRIVATE_PATTERNS: ${{ secrets.PRIVATE_PATTERNS }}
+          BASE: ${{ steps.range.outputs.base }}
+        run: |
+          if [ -z "$PRIVATE_PATTERNS" ]; then
+            echo "PRIVATE_PATTERNS not available (fork PR), skipping"
+            exit 0
+          fi
+          if git log -p --format='%an %ae %cn %ce %B' "${BASE}..HEAD" | grep -qiE -- "$PRIVATE_PATTERNS"; then
+            echo "::error::Private data pattern found in commits ${BASE}..HEAD (pattern list is the PRIVATE_PATTERNS secret)"
+            exit 1
+          fi
+          echo "no private patterns found"
