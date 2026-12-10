@@ -118,7 +118,7 @@ ImageFitResult? _fitAnimated(img.Image animation, int target) {
         carried += duration;
         continue;
       }
-      final rgba = frames[i].convert(numChannels: 4);
+      final rgba = frames[i].convert(numChannels: 4, noAnimation: true);
       final resized = step.scale == 1
           ? rgba
           : img.copyResize(

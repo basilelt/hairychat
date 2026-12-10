@@ -112,8 +112,9 @@ void main() {
 
       expect(shortSide(10), 1080);
       expect(shortSide(60), 720);
-      expect(shortSide(240), 480);
-      expect(shortSide(600), 360);
+      expect(shortSide(120), 480);
+      expect(shortSide(240), 360);
+      expect(shortSide(600), 240);
       expect(shortSide(60, w: 640, h: 360), 360);
       expect(shortSide(5, w: 320, h: 240), 240);
     });
