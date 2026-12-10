@@ -95,6 +95,8 @@ void main() {
       pumpAndSettle: false,
     );
     await settle();
+    await widgetTester.pump(const Duration(seconds: 3));
+    await _shot(widgetTester, '01b_homeserver_entered');
     await tester.tapOn(
       RadioListTile<PublicHomeserverData>,
       index: 0,
