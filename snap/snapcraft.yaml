@@ -1,5 +1,5 @@
 name: fluffychat
-title: FluffyChat Matrix Messenger
+title: HairyChat Matrix Messenger
 base: core24
 adopt-info: fluffychat
 license: AGPL-3.0
@@ -126,7 +126,7 @@ slots:
   dbus-svc:
     interface: dbus
     bus: session
-    name: chat.fluffy.fluffychat
+    name: io.github.basilelt.hairychat
 
 apps:
   fluffychat:
