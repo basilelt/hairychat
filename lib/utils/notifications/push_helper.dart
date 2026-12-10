@@ -376,13 +376,16 @@ Future<void> _showFallbackNotification(
 }) async {
   String? roomName;
   try {
-    final client = clients?.firstWhereOrNull(
-      (c) => c.clientName == notification.clientName,
-    );
     final roomId = notification.roomId;
-    final room = client == null || roomId == null
+    final candidates = [
+      ...?clients?.where((c) => c.clientName == notification.clientName),
+      ...?clients,
+    ];
+    final room = roomId == null
         ? null
-        : client.getRoomById(roomId);
+        : candidates
+              .map((c) => c.getRoomById(roomId))
+              .firstWhereOrNull((r) => r != null);
     roomName =
         room?.getLocalizedDisplayname(MatrixLocals(l10n)) ??
         notification.roomName;

@@ -75,7 +75,10 @@ Future<(Client, FlakyHttpClient)> newClient(String name) async {
     httpClient: http,
     database: await MatrixSdkDatabase.init(
       '$name${_dbCounter++}',
-      database: await databaseFactoryFfi.openDatabase(':memory:'),
+      database: await databaseFactoryFfi.openDatabase(
+        ':memory:',
+        options: OpenDatabaseOptions(singleInstance: false),
+      ),
       sqfliteFactory: databaseFactoryFfi,
     ),
     shareKeysWith: ShareKeysWith.all,
@@ -95,6 +98,16 @@ Future<(Client, FlakyHttpClient)> newClient(String name) async {
 }
 
 Future<void> sync(Client c) => c.oneShotSync(timeout: Duration.zero);
+
+Future<Room> roomOf(Client c, String roomId) async {
+  for (var i = 0; i < 50; i++) {
+    final room = c.getRoomById(RoomId(roomId));
+    if (room != null && room.membership == Membership.join) return room;
+    await sync(c);
+    await Future.delayed(const Duration(milliseconds: 100));
+  }
+  throw StateError('${c.userID} never saw $roomId');
+}
 
 class Scenario {
   late Client alice, bob;
@@ -126,13 +139,18 @@ Future<Scenario> setUpScenario({
         ),
     ],
   );
-  await sync(s.bob);
-  await s.bob.getRoomById(RoomId(s.roomId))!.join();
-  await sync(s.bob);
-  await sync(s.alice);
+  await s.bob.joinRoom(s.roomId);
+  await roomOf(s.bob, s.roomId);
+  final aliceRoom = await roomOf(s.alice, s.roomId);
+  for (var i = 0; i < 50; i++) {
+    final members = await aliceRoom.requestParticipants();
+    if (members.any((m) => m.id == s.bob.userID)) break;
+    await sync(s.alice);
+    await Future.delayed(const Duration(milliseconds: 100));
+  }
   await s.alice.updateUserDeviceKeys();
 
-  final id = await s.alice.getRoomById(RoomId(s.roomId))!.sendTextEvent('hello bob');
+  final id = await aliceRoom.sendTextEvent('hello bob');
   s.eventId = id!;
   if (bobSyncsMessage) {
     await sync(s.bob);
@@ -168,6 +186,7 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    HttpOverrides.global = null;
     sqfliteFfiInit();
     await setUpVodozemac();
     SharedPreferences.setMockInitialValues({});
@@ -177,6 +196,9 @@ void main() {
       serverUp = r.statusCode == 200;
     } catch (_) {
       serverUp = false;
+    }
+    if (!serverUp && Platform.environment.containsKey('HAIRY_TEST_SYNAPSE')) {
+      fail('HAIRY_TEST_SYNAPSE is set but $homeserver is unreachable');
     }
   });
 
@@ -234,7 +256,7 @@ void main() {
   });
 
   check('f) offline: partial notification with real room name', () async {
-    final s = await setUpScenario(encrypted: true, bobSyncsMessage: true);
+    final s = await setUpScenario(encrypted: true, bobSyncsMessage: false);
     s.bobHttp.offline = true;
     final (plugin, _) = await runPush(s);
     expect(plugin.shown, hasLength(1));
