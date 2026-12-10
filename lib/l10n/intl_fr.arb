@@ -327,6 +327,67 @@
         "placeholders": {}
     },
     "chat": "Discussion",
+    "transcribe": "Transcrire",
+    "transcribing": "Transcription…",
+    "transcriptionWaiting": "En attente…",
+    "transcript": "Transcription",
+    "transcribedOnDevice": "Transcrit sur l'appareil",
+    "transcriptNoSpeech": "Aucune parole détectée",
+    "transcriptionFailed": "Impossible de transcrire ce message vocal",
+    "transcriptionAudioFailed": "Ce format audio ne peut pas être transcrit sur cet appareil",
+    "transcribeAgain": "Transcrire à nouveau",
+    "showTranscript": "Afficher la transcription",
+    "hideTranscript": "Masquer la transcription",
+    "transcriptionSettings": "Transcription des messages vocaux",
+    "transcriptionSettingsDescription": "Les messages vocaux sont convertis en texte sur votre appareil. L'audio et les transcriptions ne sont jamais envoyés ailleurs et ne sont pas partagés avec le salon.",
+    "transcriptionModel": "Modèle",
+    "transcriptionModelFast": "Rapide",
+    "transcriptionModelAccurate": "Précis",
+    "transcriptionModelBest": "Meilleur (lent sur téléphone)",
+    "transcriptionLanguageSetting": "Langue parlée",
+    "transcriptionLanguageAuto": "Détection automatique",
+    "transcriptionWifiOnly": "Télécharger les modèles en Wi-Fi uniquement",
+    "transcriptionAuto": "Transcrire automatiquement les messages vocaux reçus",
+    "transcriptionAutoDescription": "Désactivé par défaut. Suspendu quand la batterie est faible.",
+    "transcriptionDownloadModel": "Télécharger le modèle",
+    "transcriptionDownloadTitle": "Télécharger le modèle de transcription ?",
+    "transcriptionDownloadBody": "La transcription s'effectue sur votre appareil et nécessite un téléchargement unique de {size}. Le modèle est stocké dans l'application et peut être supprimé dans les paramètres.",
+    "@transcriptionDownloadBody": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionDownloadAndTranscribe": "Télécharger et transcrire",
+    "transcriptionDownloading": "Téléchargement… {percent} %",
+    "@transcriptionDownloading": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "transcriptionModelInstalled": "Téléchargé ({size})",
+    "@transcriptionModelInstalled": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionModelNotInstalled": "Non téléchargé ({size})",
+    "@transcriptionModelNotInstalled": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionDeleteModel": "Supprimer le modèle",
+    "transcriptionWifiRequired": "Connectez-vous au Wi-Fi, ou désactivez l'option Wi-Fi uniquement dans les paramètres de transcription.",
+    "transcriptionDownloadFailed": "Échec du téléchargement. Il peut être repris.",
+    "transcriptionUnsupported": "La transcription n'est pas disponible sur cet appareil.",
     "@chat": {
         "type": "String",
         "placeholders": {}

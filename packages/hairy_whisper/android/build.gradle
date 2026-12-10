@@ -1,0 +1,29 @@
+group = "chat.fluffy.hairy_whisper"
+version = "1.0"
+
+apply plugin: "com.android.library"
+
+android {
+    namespace = "chat.fluffy.hairy_whisper"
+    compileSdk = 35
+
+    externalNativeBuild {
+        cmake {
+            path = "../src/CMakeLists.txt"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdk = 24
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_static", "-DCMAKE_BUILD_TYPE=Release"
+            }
+        }
+    }
+}
