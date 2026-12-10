@@ -3,9 +3,9 @@
 Workflows (all on GitHub-hosted runners; upstream workflow files are untouched and disabled on the fork):
 
 - `hairy-sync-upstream.yml`: every 6h and on demand, merges `krille-chan/fluffychat` `main` into `main` with a merge commit. On conflict it pushes nothing and opens or updates a single issue "Upstream sync conflict"; the issue is closed by the next clean sync. After each sync it disables any newly added non-`hairy-` workflow.
-- `hairy-ci.yml`: format, analyze, unit tests and a debug Android build on pull requests and non-main branches.
+- `hairy-ci.yml`: format, analyze, unit tests and debug Android, Linux and Windows builds on pull requests and non-main branches.
 - `hairy-macos.yml`: on changes under `macos/`, `lib/`, `integration_test/`, builds the ad-hoc-signed macOS app, verifies signature/architectures/icon/zip round trip/launch, builds a .dmg, and runs `integration_test/macos_test.dart` against a native Synapse (`scripts/macos_synapse.sh`), uploading screenshots (`macos-screenshots` artifact).
-- `hairy-release.yml`: on a `v*` tag (or manual dispatch) builds Android, iOS, macOS and Linux and publishes a public GitHub release. Tags containing `-` are prereleases. Dispatch with the `tag` input empty only builds artifacts.
+- `hairy-release.yml`: on a `v*` tag (or manual dispatch) builds Android, iOS, macOS (universal), Windows (installer + zip) and Linux (x64 and arm64: tarball + AppImage) and publishes a public GitHub release. Tags containing `-` are prereleases. Dispatch with the `tag` input empty only builds artifacts.
 - The SideStore source is kept on the `sidestore` branch, updated for stable (non-prerelease) tags only.
 
 SideStore source URL: `https://raw.githubusercontent.com/basilelt/hairychat/sidestore/source.json`
