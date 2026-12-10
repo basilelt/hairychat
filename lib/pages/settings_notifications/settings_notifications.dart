@@ -114,6 +114,7 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
     );
     if (input == null) return;
     await AppSettings.pushNotificationsGatewayUrl.setItem(input.trim());
+    if (!mounted) return;
     final matrix = Matrix.of(context);
     final push = matrix.backgroundPush;
     if (push != null) {

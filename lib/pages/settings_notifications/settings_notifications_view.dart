@@ -154,7 +154,7 @@ class SettingsNotificationsView extends StatelessWidget {
                         Icons.warning_amber_outlined,
                         color: theme.colorScheme.error,
                       ),
-                      onTap: () => controller.editPushGateway(),
+                      onTap: controller.editPushGateway,
                     ),
                   if (PlatformInfos.isAndroid)
                     FutureBuilder(
