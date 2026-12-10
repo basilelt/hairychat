@@ -57,7 +57,12 @@ case "$PLATFORM" in
     # at runtime regardless.
     case "$ARCH" in
       x64) PLATFORM_FLAGS=(-DBUILD_ARCH=x86-64-v2) ;;
-      arm64) PLATFORM_FLAGS=(-DBUILD_ARCH=armv8-a) ;;
+      arm64)
+        PLATFORM_FLAGS=(-DBUILD_ARCH=armv8-a)
+        # GCC rejects the implicit int32x4_t/int64x2_t conversions in
+        # simd_utils' SSE-on-NEON shims; clang accepts them by default.
+        EXTRA_CXXFLAGS=-flax-vector-conversions
+        ;;
       *) echo "unsupported linux arch: $ARCH" >&2; exit 2 ;;
     esac
     ;;
@@ -126,7 +131,7 @@ if [[ -z "$DEFS" ]]; then
   echo "could not read Marian's DEFINES from build.ninja" >&2; exit 1
 fi
 echo "Marian definitions shared with the whole build: $DEFS"
-configure -DCMAKE_CXX_FLAGS="$DEFS"
+configure -DCMAKE_CXX_FLAGS="$DEFS ${EXTRA_CXXFLAGS:-}"
 
 # -k 0: keep building past a failure, so one run reports every error
 # instead of the first (each CI round trip rebuilds Marian from scratch).
