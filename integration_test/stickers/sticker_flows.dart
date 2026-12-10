@@ -174,14 +174,20 @@ extension on FluffyChatTester {
     expect(find.byKey(const ValueKey('sticker_tab_recent')), findsOneWidget);
     await shot('picker_recent_light');
 
-    await type(pickerSearch, 'cats_003');
+    final target = HairyStickerService.of(c).catalog.packs
+        .firstWhere((p) => p.stateKey == 'cats')
+        .items
+        .firstWhere((i) => i.shortcode.startsWith('cats_0'))
+        .shortcode;
+    final renamed = 'renamed_${DateTime.now().millisecondsSinceEpoch}';
+    await type(pickerSearch, target);
     await tester.pump(const Duration(seconds: 1));
     await tester.longPress(pickerTiles.first);
     await tester.pump(const Duration(seconds: 1));
     await shot('preview_light');
     await tap(find.text('Rename shortcode'));
     await tester.pump(const Duration(seconds: 1));
-    await type(find.byType(EditableText).last, 'cats_renamed');
+    await type(find.byType(EditableText).last, renamed);
     await tap(find.text('Ok'));
     final stickerRoom = c.getRoomById(RoomId(stickerRoomId))!;
     await waitForCondition('renamed on server', () {
@@ -193,9 +199,9 @@ extension on FluffyChatTester {
                   .getState('im.ponies.room_emotes', 'cats')
                   ?.content['images']
               as Map?;
-      return (images?.containsKey('cats_renamed') ?? false) &&
-          (legacy?.containsKey('cats_renamed') ?? false) &&
-          !(images?.containsKey('cats_003') ?? true);
+      return (images?.containsKey(renamed) ?? false) &&
+          (legacy?.containsKey(renamed) ?? false) &&
+          !(images?.containsKey(target) ?? true);
     });
     debugPrint('[FLOW] renamed in both event types');
 
@@ -225,17 +231,19 @@ extension on FluffyChatTester {
     hairyFilePickerOverride = (_, _) async => [
       (bytes: Uint8List.fromList(png), name: 'added_from_file.png'),
     ];
+    final countBefore =
+        (packContent(stickerRoom, 'cats')!['images'] as Map).length;
     await tap(find.byKey(const ValueKey('sticker_add_files')));
     await waitForCondition('file added', () {
       final images =
           stickerRoom.getState('m.room.image_pack', 'cats')?.content['images']
               as Map?;
-      return images?.containsKey('added_from_file') ?? false;
+      return images?.keys.any((k) => k.startsWith('added_from_file')) ?? false;
     });
     await tester.pump(const Duration(seconds: 2));
     await shot('manager_after_add');
     final cats = packContent(stickerRoom, 'cats')!;
-    expect((cats['images'] as Map).length, 150 + 1);
+    expect((cats['images'] as Map).length, countBefore + 1);
     debugPrint('[FLOW] file added, all steps passed');
   }
 }
