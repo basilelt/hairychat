@@ -96,6 +96,20 @@ extension on FluffyChatTester {
     final groupId = await loginAndOpenGroup();
     final c = client;
 
+    await waitForCondition(
+      'source discovered',
+      () => HairyStickerService.of(c).sourceFor(stickerRoomId) != null,
+    );
+    final wasEnabled = HairyStickerService.of(
+      c,
+    ).enabledRoomIds.contains(stickerRoomId);
+    await tester.pump(const Duration(seconds: 4));
+    expect(
+      HairyStickerService.of(c).enabledRoomIds.contains(stickerRoomId),
+      wasEnabled,
+      reason: 'first run on a device must not change account data',
+    );
+    await HairyStickerService.of(c).setRoomEnabled(stickerRoomId, true);
     await waitForCondition('auto subscription', () {
       final rooms =
           c.accountData['m.image_pack.rooms']?.content['rooms'] as Map?;
@@ -237,7 +251,7 @@ extension on FluffyChatTester {
     await tap(find.byKey(const ValueKey('sticker_tab_recent')));
     final emojiTab = find.descendant(
       of: find.byType(TabBar),
-      matching: find.text('Custom emoji'),
+      matching: find.text('Custom'),
     );
     await tap(emojiTab);
     await tester.pump(const Duration(seconds: 2));
@@ -376,10 +390,24 @@ extension on FluffyChatTester {
         ((c.accountData[type]?.content['rooms'] as Map?)?.containsKey(roomId) ??
         false);
 
-    await waitForCondition('seed room enabled by default', () {
-      return listed('m.image_pack.rooms', stickerRoomId) &&
-          listed('im.ponies.emote_rooms', stickerRoomId);
-    });
+    await waitForCondition(
+      'source discovered',
+      () => service.sourceFor(stickerRoomId) != null,
+    );
+    final wasListed = listed('m.image_pack.rooms', stickerRoomId);
+    await tester.pump(const Duration(seconds: 4));
+    expect(
+      listed('m.image_pack.rooms', stickerRoomId),
+      wasListed,
+      reason: 'first run on a device must not change account data',
+    );
+    await service.setRoomEnabled(stickerRoomId, true);
+    await waitForCondition(
+      'seed room enabled',
+      () =>
+          listed('m.image_pack.rooms', stickerRoomId) &&
+          listed('im.ponies.emote_rooms', stickerRoomId),
+    );
 
     final url = service.catalog.packs.first.items.first.url;
     final extraId = await c.createRoom(

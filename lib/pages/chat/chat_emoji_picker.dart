@@ -32,10 +32,14 @@ class ChatEmojiPicker extends StatelessWidget {
                 child: Column(
                   children: [
                     TabBar(
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                       tabs: [
                         Tab(text: L10n.of(context).emojis),
                         Tab(text: L10n.of(context).stickers),
-                        Tab(text: L10n.of(context).hairyCustomEmojis),
+                        Tooltip(
+                          message: L10n.of(context).hairyCustomEmojisTooltip,
+                          child: Tab(text: L10n.of(context).hairyCustomEmojis),
+                        ),
                         Tab(text: L10n.of(context).hairyGifs),
                       ],
                     ),

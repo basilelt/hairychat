@@ -190,6 +190,28 @@ void main() {
       );
     });
 
+    test(
+      'fresh device keeps account data as truth, later rooms auto-enable',
+      () {
+        expect(
+          decideEnabledRooms(
+            current: <String>{},
+            sources: {'!off:s'},
+            seen: {'!off:s'},
+          ),
+          isEmpty,
+        );
+        expect(
+          decideEnabledRooms(
+            current: <String>{},
+            sources: {'!off:s', '!joined-later:s'},
+            seen: {'!off:s'},
+          ),
+          {'!joined-later:s'},
+        );
+      },
+    );
+
     test('new source rooms are enabled by default, user choice is kept', () {
       expect(
         decideEnabledRooms(

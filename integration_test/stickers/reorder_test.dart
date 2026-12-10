@@ -26,6 +26,11 @@ void main() {
     await tester.loginAndOpenGroup();
     final c = tester.client;
     final room = c.getRoomById(RoomId(roomId))!;
+    await tester.waitForCondition(
+      'source discovered',
+      () => HairyStickerService.of(c).sourceFor(roomId) != null,
+    );
+    await HairyStickerService.of(c).setRoomEnabled(roomId, true);
 
     FluffyChatApp.router.go('/rooms/$roomId/details/emotes');
     await tester.waitForCondition(

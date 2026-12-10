@@ -57,6 +57,7 @@ class HairyStickerService extends ChangeNotifier {
   Set<String> _optOut = {};
   Set<String> _seen = {};
   bool _localLoaded = false;
+  bool _seenInitialized = false;
 
   StickerCatalog get catalog => _catalog;
   List<StickerSource> get sources => _sources;
@@ -98,6 +99,7 @@ class HairyStickerService extends ChangeNotifier {
     _syncSub = null;
     _reconcileTimer?.cancel();
     _localLoaded = false;
+    _seenInitialized = false;
     _optOut = {};
     _seen = {};
     _sources = const [];
@@ -284,7 +286,9 @@ class HairyStickerService extends ChangeNotifier {
   Future<void> _loadLocal() async {
     final prefs = await SharedPreferences.getInstance();
     _optOut = (prefs.getStringList(_optOutKey) ?? const []).toSet();
-    _seen = (prefs.getStringList(_seenKey) ?? const []).toSet();
+    final seen = prefs.getStringList(_seenKey);
+    _seenInitialized = seen != null;
+    _seen = (seen ?? const []).toSet();
     _localLoaded = true;
   }
 
@@ -335,6 +339,12 @@ class HairyStickerService extends ChangeNotifier {
   Future<void> reconcileSubscription() async {
     if (!client.isLogged() || client.prevBatch == null || !_localLoaded) return;
     final sourceIds = {for (final s in _sources) s.room.id};
+    if (!_seenInitialized) {
+      _seen = sourceIds;
+      _seenInitialized = true;
+      await _persistSeen();
+      return;
+    }
     if (sourceIds.isEmpty) return;
     final enabled = decideEnabledRooms(
       current: enabledRoomIds,
