@@ -8,6 +8,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
+import 'package:fluffychat/utils/hairy_stickers/sticker_service.dart';
 import 'package:fluffychat/utils/markdown_context_builder.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
@@ -82,7 +83,7 @@ class InputBar extends StatelessWidget {
     if (emojiMatch != null) {
       final packSearch = emojiMatch[1];
       final emoteSearch = emojiMatch[2]!.toLowerCase();
-      final emotePacks = room.getImagePacks(ImagePackUsage.emoticon);
+      final emotePacks = HairyStickerService.of(room.client).emotePacks(room);
       if (packSearch == null || packSearch.isEmpty) {
         for (final pack in emotePacks.entries) {
           for (final emote in pack.value.images.entries) {
@@ -350,7 +351,7 @@ class InputBar extends StatelessWidget {
       var isUnique = true;
       final insertEmote = suggestion['name'];
       final insertPack = suggestion['pack'];
-      final emotePacks = room.getImagePacks(ImagePackUsage.emoticon);
+      final emotePacks = HairyStickerService.of(room.client).emotePacks(room);
       for (final pack in emotePacks.entries) {
         if (pack.key == insertPack) {
           continue;
