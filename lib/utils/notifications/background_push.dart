@@ -15,6 +15,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/main.dart';
+import 'package:fluffychat/utils/hairy_server_config.dart';
 import 'package:fluffychat/utils/notifications/fcm.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
@@ -365,7 +366,11 @@ class BackgroundPush {
     }
     await setupPusher(
       client: client,
-      gatewayUrl: AppSettings.pushNotificationsGatewayUrl.value,
+      gatewayUrl:
+          (await HairyServerConfigProvider.of(
+            client,
+          ).ensureLoaded())?.pushGatewayUrl ??
+          AppSettings.pushNotificationsGatewayUrl.value,
       token: _fcmToken,
     );
   }

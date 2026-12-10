@@ -792,6 +792,87 @@
     "accessAndVisibilityDescription": "Who is allowed to join this chat and how the chat can be discovered.",
     "customEmojisAndStickers": "Custom emojis and stickers",
     "customEmojisAndStickersBody": "Add or share custom emojis or stickers which can be used in any chat.",
+    "hairyStickersRecent": "Recent",
+    "hairyStickersNoResults": "No stickers match your search",
+    "hairyStickersEmpty": "This pack is empty",
+    "hairyStickersRename": "Rename shortcode",
+    "hairyStickersMove": "Move to another pack",
+    "hairyStickersDeleteConfirm": "Delete {count} item(s)?",
+    "@hairyStickersDeleteConfirm": {
+        "type": "String",
+        "placeholders": {
+            "count": {"type": "String"}
+        }
+    },
+    "hairyPackTooLarge": "This pack is too large to save ({size} of {max} bytes). Move or delete some items first.",
+    "@hairyPackTooLarge": {
+        "type": "String",
+        "placeholders": {
+            "size": {"type": "String"},
+            "max": {"type": "String"}
+        }
+    },
+    "hairyUploadAnimatedTooLarge": "{name}: animated images must be 2 MB or smaller.",
+    "@hairyUploadAnimatedTooLarge": {
+        "type": "String",
+        "placeholders": {
+            "name": {"type": "String"}
+        }
+    },
+    "hairyUploadTooLarge": "{name} is still larger than 2 MB after resizing.",
+    "@hairyUploadTooLarge": {
+        "type": "String",
+        "placeholders": {
+            "name": {"type": "String"}
+        }
+    },
+    "hairyUploadNotImage": "{name} is not a supported image.",
+    "@hairyUploadNotImage": {
+        "type": "String",
+        "placeholders": {
+            "name": {"type": "String"}
+        }
+    },
+    "hairyUploadFailed": "{name} could not be added: {error}",
+    "@hairyUploadFailed": {
+        "type": "String",
+        "placeholders": {
+            "name": {"type": "String"},
+            "error": {"type": "String"}
+        }
+    },
+    "hairyNewPack": "New pack",
+    "hairyRenamePack": "Rename pack",
+    "hairyDeletePack": "Delete pack",
+    "hairyDeletePackConfirm": "Delete the pack \"{name}\" and everything in it?",
+    "@hairyDeletePackConfirm": {
+        "type": "String",
+        "placeholders": {
+            "name": {"type": "String"}
+        }
+    },
+    "hairyReorderPacks": "Reorder packs",
+    "hairySetPackAvatar": "Set pack picture",
+    "hairyUsageEmoticon": "Emoji",
+    "hairyUsageSticker": "Stickers",
+    "hairyUsageBoth": "Both",
+    "hairyPackUsage": "Used as",
+    "hairyAddFiles": "Add images",
+    "hairySelectMode": "Select several",
+    "hairyMoveSelected": "Move selected",
+    "hairyUploadingProgress": "Uploading {done} of {total}",
+    "@hairyUploadingProgress": {
+        "type": "String",
+        "placeholders": {
+            "done": {"type": "String"},
+            "total": {"type": "String"}
+        }
+    },
+    "hairyPartialWrite": "The pack was saved but its compatibility copy failed. Try again.",
+    "hairyReadOnlyPacks": "You cannot edit packs in this room.",
+    "hairyPackEnabled": "Use this pack everywhere",
+    "hairyCustomEmojis": "Custom emoji",
+    "hairyConvertVideo": "Convert video to sticker",
     "emoteShortcode": "Emote shortcode",
     "@emoteShortcode": {
         "type": "String",
