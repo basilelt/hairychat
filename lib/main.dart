@@ -14,6 +14,8 @@ import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/problem_report/lag_recorder.dart';
+import 'package:fluffychat/utils/problem_report/log_buffer.dart';
 import 'package:fluffychat/utils/start_push_foreground_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -64,6 +66,8 @@ void main(List<String> args) => runZonedGuarded(() async {
   // To make sure that the parts of flutter needed are started up already, we need to ensure that the
   // widget bindings are initialized already.
   WidgetsFlutterBinding.ensureInitialized();
+
+  LogRing.instance.install();
 
   final store = await AppSettings.init();
   Logs().i('Welcome to ${AppSettings.applicationName.value} <3');
@@ -141,6 +145,13 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
       Logs().w('Unable to initialize media_kit, audio playback disabled', e, s);
     }
   }
+
+  LagRecorder.instance.configure(
+    routeListenable: FluffyChatApp.router.routerDelegate,
+    routeReader: () =>
+        FluffyChatApp.router.routerDelegate.currentConfiguration.fullPath,
+    clients: () => clients,
+  );
 
   if (PlatformInfos.isLinux || PlatformInfos.isWindows) {
     try {

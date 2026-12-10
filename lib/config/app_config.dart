@@ -53,6 +53,8 @@ abstract class AppConfig {
     path: '/basilelt/hairychat/issues/new',
   );
 
+  static const String problemReportTemplate = 'problem_report.yml';
+
   static final Uri homeserverList = Uri(
     scheme: 'https',
     host: 'raw.githubusercontent.com',
