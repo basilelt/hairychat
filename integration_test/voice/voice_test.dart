@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// NativePlayer.test makes libmpv use a null audio output, which the headless
+// runner needs because it has no sound device.
+// ignore_for_file: implementation_imports, depend_on_referenced_packages
+
 import 'dart:io';
 
 import 'package:fluffychat/pages/chat/events/audio_player.dart';
@@ -12,9 +16,9 @@ import 'package:fluffychat/widgets/play_pause_icon.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:media_kit/src/player/native/player/real.dart' as mpv;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:media_kit/src/player/native/player/real.dart' as mpv;
 
 import '../data/environment_constants.dart';
 import '../utils/fluffy_chat_tester.dart';
@@ -124,21 +128,21 @@ Future<void> _flow(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
-  final theme = ThemeController.of(tester.element(find.byType(Scaffold).first));
-  await theme.setThemeMode(ThemeMode.light);
-
-  _log(
-    'unplayed dots: ${find.byKey(const ValueKey('voice-unplayed-dot')).evaluate().length}',
+  final themeController = ThemeController.of(
+    tester.element(find.byType(Scaffold).first),
   );
+  Future<void> setTheme(ThemeMode mode) async {
+    await themeController.setThemeMode(mode);
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  await setTheme(ThemeMode.light);
+
   expect(find.byKey(const ValueKey('voice-unplayed-dot')), findsNWidgets(4));
   await shot('bubbles_unplayed_light');
-  await theme.setThemeMode(ThemeMode.dark);
-  await tester.pump(const Duration(seconds: 2));
-  _log(
-    'brightness=${Theme.of(tester.element(find.byType(Scaffold).first)).brightness} mode=${theme.themeMode}',
-  );
+  await setTheme(ThemeMode.dark);
   await shot('bubbles_unplayed_dark');
-  await theme.setThemeMode(ThemeMode.light);
+  await setTheme(ThemeMode.light);
 
   _log('1. auto-advance 1 -> 2 -> 3, stop at the text message');
   expect(voice.speed.value, 1.0);
@@ -151,6 +155,9 @@ Future<void> _flow(WidgetTester tester) async {
   await tapFinder(speedButton(v1));
   expect(voice.speed.value, 2.0);
   await shot('speed_2_light');
+  await setTheme(ThemeMode.dark);
+  await shot('speed_2_dark');
+  await setTheme(ThemeMode.light);
   await until('advance to v2', () => voice.currentEventId == v2.eventId);
   await until('advance to v3', () => voice.currentEventId == v3.eventId);
   await until('stop at text', () => voice.track.value == null);
@@ -173,16 +180,12 @@ Future<void> _flow(WidgetTester tester) async {
   await tester.tapAt(Offset(box.left + box.width * 0.5, box.center.dy));
   await tester.pump(const Duration(milliseconds: 300));
   final scrubbed = voice.position.value;
-  _log('after scrub position=$scrubbed');
   expect(scrubbed.inMilliseconds, greaterThan(2400));
   await voice.pause();
   await until('paused', () => !voice.playing.value);
   final pausedAt = voice.position.value;
 
   await leaveRoom();
-  _log(
-    'route=${FluffyChatApp.router.routeInformationProvider.value.uri} bubbles=${find.byType(AudioPlayerWidget).evaluate().length} mounted=${voice.isBubbleMounted(v4.eventId)} track=${voice.currentEventId}',
-  );
   await until(
     'mini-player shown',
     () => find.byKey(const ValueKey('voice-mini-player')).evaluate().isNotEmpty,
@@ -193,14 +196,12 @@ Future<void> _flow(WidgetTester tester) async {
   await shot('miniplayer_paused_light');
   await tapFinder(find.byKey(const ValueKey('voice-mini-play')));
   await until('mini resumes', () => voice.playing.value);
-  _log('resumed pos=${voice.position.value} pausedAt=$pausedAt');
   await shot('miniplayer_playing_light');
-  await theme.setThemeMode(ThemeMode.dark);
+  await setTheme(ThemeMode.dark);
   await shot('miniplayer_playing_dark');
-  await theme.setThemeMode(ThemeMode.light);
+  await setTheme(ThemeMode.light);
   await tapFinder(find.byKey(const ValueKey('voice-mini-play')));
   await until('mini pauses', () => !voice.playing.value);
-  _log('paused again pos=${voice.position.value}');
   expect(
     voice.position.value.inMilliseconds,
     greaterThanOrEqualTo(pausedAt.inMilliseconds),

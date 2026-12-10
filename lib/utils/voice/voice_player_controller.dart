@@ -491,8 +491,20 @@ class VoicePlayerController with WidgetsBindingObserver {
 }
 
 Future<List<VoiceQueueItem>?> _loadRoomQueue(Event event) async {
+  final latest = await _queueFrom(event, null);
+  if (latest.any((e) => e.id == event.eventId)) return latest;
+  return _queueFrom(event, event.eventId);
+}
+
+Future<List<VoiceQueueItem>> _queueFrom(
+  Event event,
+  EventId? contextEventId,
+) async {
   final room = event.room;
-  final timeline = await room.getTimeline(limit: 80);
+  final timeline = await room.getTimeline(
+    limit: 80,
+    eventContextId: contextEventId,
+  );
   try {
     final own = room.client.userID;
     return timeline.events
