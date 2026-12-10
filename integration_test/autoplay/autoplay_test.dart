@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to HairyChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:ui';
+
+import 'package:fluffychat/pages/chat/events/image_bubble.dart';
+import 'package:fluffychat/utils/media_autoplay.dart';
+import 'package:fluffychat/widgets/mxc_image.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:video_player/video_player.dart';
+
+import '../utils/fluffy_chat_tester.dart';
+import 'harness.dart';
+
+const room = 'Test Group 01';
+
+Finder get fullImages => find.byWidgetPredicate(
+  (w) => w is MxcImage && w.key == const ValueKey('full'),
+);
+Finder get videos => find.byType(VideoPlayer);
+Finder get gifBadges => find.text('GIF');
+
+Future<bool> advancing(WidgetTester t, Finder f) async {
+  final c = t.widget<VideoPlayer>(f.first).controller;
+  final start = c.value.position;
+  await t.pump(const Duration(milliseconds: 1500));
+  await Future<void>.delayed(const Duration(milliseconds: 500));
+  await t.pump(const Duration(milliseconds: 500));
+  return c.value.position != start && c.value.isPlaying;
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Media autoplay', (widgetTester) async {
+    await widgetTester.binding.setSurfaceSize(const Size(1100, 1100));
+    final tester = await widgetTester.startFluffyChatTest();
+    await tester.setPrefs({'theme_mode': theme});
+    await tester.login();
+    final auto = MediaAutoplay.instance;
+    await tester.pumpFor(const Duration(seconds: 3));
+
+    Future<void> mode(String gifs, String videos) async {
+      await tester.setPrefs({
+        'chat.fluffy.autoplay_gifs': gifs,
+        'chat.fluffy.autoplay_videos': videos,
+      });
+      await tester.openRoom(room);
+      await tester.waitForCondition(
+        'bubbles',
+        () => find.byType(ImageBubble).evaluate().length >= 3,
+      );
+      await tester.pumpFor(const Duration(seconds: 6));
+    }
+
+    auto.unmetered.value = true;
+    await mode('always', 'always');
+    expect(fullImages, findsNWidgets(2), reason: 'gif + webp play');
+    expect(videos, findsNWidgets(2), reason: 'bridged + regular play');
+    expect(await advancing(widgetTester, videos), isTrue);
+    expect(gifBadges, findsNothing);
+    await tester.shot('always');
+
+    await mode('always', 'never');
+    expect(fullImages, findsNWidgets(2));
+    expect(videos, findsOneWidget, reason: 'only the bridged gif video');
+    expect(widgetTester.widget<VideoPlayer>(videos).controller.value.volume, 0);
+
+    await mode('never', 'never');
+    expect(fullImages, findsNothing);
+    expect(videos, findsNothing);
+    expect(gifBadges, findsNWidgets(2), reason: 'gif image + bridged video');
+    await tester.shot('never');
+
+    await widgetTester.tap(gifBadges.first, warnIfMissed: false);
+    await tester.pumpFor(const Duration(seconds: 6));
+    expect(
+      fullImages.evaluate().length + videos.evaluate().length,
+      1,
+      reason: 'tap plays the tapped gif',
+    );
+    await tester.shot('tap-plays');
+
+    await mode('wifi', 'wifi');
+    auto.unmetered.value = false;
+    await tester.pumpFor(const Duration(seconds: 3));
+    expect(fullImages, findsNothing);
+    expect(videos, findsNothing);
+    auto.unmetered.value = true;
+    await tester.pumpFor(const Duration(seconds: 6));
+    expect(fullImages, findsNWidgets(2));
+    expect(videos, findsNWidgets(2));
+
+    auto.unmetered.value = true;
+    await mode('always', 'always');
+    widgetTester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pumpFor(const Duration(seconds: 4));
+    expect(fullImages, findsNothing, reason: 'reduce motion');
+    expect(videos, findsNothing, reason: 'reduce motion');
+    widgetTester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pumpFor(const Duration(seconds: 6));
+    expect(videos, findsNWidgets(2));
+
+    await tester.openRoom('Autoplay Perf');
+    var maxVideos = 0;
+    final scrollable = find.byType(Scrollable).first;
+    for (var i = 0; i < 20; i++) {
+      await widgetTester.fling(scrollable, const Offset(0, 500), 1200);
+      await tester.pumpFor(const Duration(milliseconds: 1500));
+      final n = videos.evaluate().length;
+      if (n > maxVideos) maxVideos = n;
+      expect(n, lessThanOrEqualTo(2), reason: 'slot caps');
+    }
+    debugPrint('[AUTOPLAY] max concurrent VideoPlayer widgets: $maxVideos');
+    await tester.shot('perf-room');
+  });
+}

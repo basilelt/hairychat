@@ -21,6 +21,7 @@ import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_html/universal_html.dart' as web;
 
@@ -138,6 +139,14 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
       JustAudioMediaKit.ensureInitialized();
     } catch (e, s) {
       Logs().w('Unable to initialize media_kit, audio playback disabled', e, s);
+    }
+  }
+
+  if (PlatformInfos.isLinux) {
+    try {
+      VideoPlayerMediaKit.ensureInitialized(linux: true);
+    } catch (e, s) {
+      Logs().w('Unable to initialize media_kit, video playback disabled', e, s);
     }
   }
 

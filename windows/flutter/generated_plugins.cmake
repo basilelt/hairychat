@@ -20,6 +20,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   screen_retriever_windows
   url_launcher_windows
   share_plus
+  media_kit_video
   window_manager
   window_to_front
 )
