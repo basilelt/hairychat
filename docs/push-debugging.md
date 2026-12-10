@@ -49,3 +49,7 @@ A push with `"counts": {"unread": 0}` and no event clears notifications. Gateway
     HAIRY_TEST_SYNAPSE=http://localhost:18109 flutter test test/push_helper_test.dart
 
 Without a reachable Synapse the tests are skipped.
+
+## Default gateway
+
+Release builds take the default push gateway from the `HAIRY_PUSH_GATEWAY` repository variable (passed as `--dart-define`). Builds without it start with no gateway and ask the user for one in Settings, Notifications. A gateway must accept the app id `io.github.basilelt.hairychat.*` and hold the FCM credentials of the Firebase project the build was made with.

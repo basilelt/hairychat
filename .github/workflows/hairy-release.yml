@@ -124,7 +124,9 @@ jobs:
           ./scripts/add-firebase-messaging.sh
       - run: flutter pub get
       - name: Build universal APK
-        run: flutter build apk --release --build-name "$VERSION" --build-number "$BUILD_NUMBER"
+        env:
+          HAIRY_PUSH_GATEWAY: ${{ vars.HAIRY_PUSH_GATEWAY }}
+        run: flutter build apk --release --build-name "$VERSION" --build-number "$BUILD_NUMBER" --dart-define=HAIRY_PUSH_GATEWAY="$HAIRY_PUSH_GATEWAY"
       - name: Collect and verify
         run: |
           set -euo pipefail
