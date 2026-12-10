@@ -7,6 +7,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/chat/gif_picker/gif_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
@@ -152,6 +153,22 @@ class SettingsChatView extends StatelessWidget {
                   padding: EdgeInsets.all(16.0),
                   child: Icon(Icons.chevron_right_outlined),
                 ),
+              ),
+              ListTile(
+                key: const ValueKey('settings_sticker_sources'),
+                title: Text(L10n.of(context).hairyStickerSources),
+                subtitle: Text(L10n.of(context).hairyStickerSourcesBody),
+                onTap: () => context.go('/rooms/settings/chat/sources'),
+                trailing: const Padding(
+                  padding: EdgeInsets.all(16.0),
+                  child: Icon(Icons.chevron_right_outlined),
+                ),
+              ),
+              ListTile(
+                key: const ValueKey('settings_klipy_key'),
+                title: Text(L10n.of(context).hairyGifKeyTitle),
+                subtitle: Text(L10n.of(context).hairyGifKeySubtitle),
+                onTap: () => showKlipyKeyDialog(context),
               ),
             ],
           ),

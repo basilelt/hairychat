@@ -62,7 +62,10 @@ entry = {
     "size": a.size,
     "minOSVersion": a.min_os,
 }
-app["versions"] = [entry] + [v for v in app["versions"] if v.get("version") != a.version]
+app["versions"] = [entry] + [
+    v for v in app["versions"]
+    if (v.get("version"), v.get("buildVersion")) != (a.version, a.build)
+]
 
 with open(a.out, "w") as f:
     json.dump(src, f, indent=2)

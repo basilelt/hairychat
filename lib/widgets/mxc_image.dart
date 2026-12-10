@@ -145,6 +145,10 @@ class _MxcImageState extends State<MxcImage> {
       _tryLoad();
     } on MatrixException catch (e) {
       Logs().d('Unable to load image', e);
+    } on TypeError catch (e) {
+      // The SDK assumes a filename in the local echo of attachments, which
+      // sent stickers do not have.
+      Logs().d('Unable to load image', e);
     }
   }
 
