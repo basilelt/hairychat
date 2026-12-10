@@ -45,7 +45,6 @@ jobs:
             -e 's/CODE_SIGN_IDENTITY = "Apple Development";/CODE_SIGN_IDENTITY = "-";/' \
             -e 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;/' \
             -e 's/DEVELOPMENT_TEAM = [A-Z0-9]*;/DEVELOPMENT_TEAM = "";/' \
-            -e 's/ARCHS = arm64;/ARCHS = "arm64 x86_64";/' \
             macos/Runner.xcodeproj/project.pbxproj
           /usr/libexec/PlistBuddy -c "Delete :keychain-access-groups" macos/Runner/Release.entitlements
       - run: flutter pub get

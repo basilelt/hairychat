@@ -210,7 +210,6 @@ jobs:
             -e 's/CODE_SIGN_IDENTITY = "Apple Development";/CODE_SIGN_IDENTITY = "-";/' \
             -e 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;/' \
             -e 's/DEVELOPMENT_TEAM = [A-Z0-9]*;/DEVELOPMENT_TEAM = "";/' \
-            -e 's/ARCHS = arm64;/ARCHS = "arm64 x86_64";/' \
             macos/Runner.xcodeproj/project.pbxproj
           /usr/libexec/PlistBuddy -c "Delete :keychain-access-groups" macos/Runner/Release.entitlements
       - run: flutter pub get
@@ -239,8 +238,10 @@ jobs:
         include:
           - arch: x64
             runner: ubuntu-latest
+            channel: stable
           - arch: arm64
             runner: ubuntu-24.04-arm
+            channel: master
     runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.meta.outputs.version }}
@@ -254,6 +255,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version-file: .fvmrc
+          channel: ${{ matrix.channel }}
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: flutter pub get
@@ -346,7 +348,7 @@ jobs:
 
           - Android: install the APK matching your device (arm64-v8a for most phones) or the universal one. Push uses UnifiedPush; FCM only if this build bundled it.
           - iOS: sideload the .ipa with SideStore (source in the repository README). The sideload IPA has the share and notification extensions removed. Free Apple ID limits apply: 7 day re-sign, 3 active apps, no push notifications.
-          - macOS: ad-hoc signed, not notarized (Apple Silicon and Intel). Open the .dmg or unzip, drag HairyChat.app to Applications, then run xattr -dr com.apple.quarantine /Applications/HairyChat.app. Messages only arrive while the app is running; closing the window keeps it syncing in the background (Settings, Notifications).
+          - macOS: ad-hoc signed, not notarized (Apple Silicon only). Open the .dmg or unzip, drag HairyChat.app to Applications, then run xattr -dr com.apple.quarantine /Applications/HairyChat.app. Messages only arrive while the app is running; closing the window keeps it syncing in the background (Settings, Notifications).
           - Windows: run HairyChat-<version>-windows-x64-setup.exe (per-user, no admin rights; unsigned, so SmartScreen may warn: More info, Run anyway) or unzip the portable zip.
           - Linux: x64 and arm64 builds. Make the .AppImage executable and run it, or extract the tarball and run the bundled executable. Needs GTK 3 and libsecret on the host.
           NOTES
