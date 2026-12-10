@@ -63,15 +63,6 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = ["2017-Present Fabiyamada", "2026-Present HairyChat contributors (modifications: ears removed, fur added)"]
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# Artwork
-[[annotations]]
-path = [
-    "assets/logo/*/mascot.**",
-    "assets/logo/*/banner.**",
-]
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2026-Present Christian Kußowski"
-SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
 [[annotations]]
 path = [
     "packages/hairy_whisper/darwin/hairy_whisper/Sources/hairy_whisper/third_party/whisper.cpp/**"
