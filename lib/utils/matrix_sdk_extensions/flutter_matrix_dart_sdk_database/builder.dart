@@ -111,8 +111,9 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
       // The push handler and notification actions can open the database
       // while the app holds it. Wait instead of failing with "database is locked".
       await db.execute('PRAGMA busy_timeout = 5000');
-      if (PlatformInfos.isAndroid)
+      if (PlatformInfos.isAndroid) {
         await db.rawQuery('PRAGMA journal_mode = WAL');
+      }
     },
   );
 
