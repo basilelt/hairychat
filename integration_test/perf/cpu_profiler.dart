@@ -36,6 +36,50 @@ class CpuProfiler {
     final id = _isolateId;
     if (_service == null || id == null) return;
     await _service!.clearCpuSamples(id);
+    await _service!.setVMTimelineFlags(['Dart', 'Embedder']);
+    await _service!.clearVMTimeline();
+  }
+
+  Future<List<String>> timelineSummary() async {
+    if (_service == null) return [];
+    final tl = await _service!.getVMTimeline();
+    final events = tl.traceEvents ?? [];
+    final open = <String, List<int>>{};
+    final total = <String, int>{};
+    final count = <String, int>{};
+    final worst = <String, int>{};
+    void add(String name, int dur) {
+      total[name] = (total[name] ?? 0) + dur;
+      count[name] = (count[name] ?? 0) + 1;
+      if (dur > (worst[name] ?? 0)) worst[name] = dur;
+    }
+
+    for (final e in events) {
+      final j = e.json;
+      if (j == null) continue;
+      final name = j['name']?.toString() ?? '';
+      final ph = j['ph'];
+      final tid = j['tid'];
+      final ts = (j['ts'] as num?)?.toInt() ?? 0;
+      if (ph == 'X') {
+        add(name, (j['dur'] as num?)?.toInt() ?? 0);
+      } else if (ph == 'B') {
+        (open['$tid|$name'] ??= []).add(ts);
+      } else if (ph == 'E') {
+        final stack = open['$tid|$name'];
+        if (stack != null && stack.isNotEmpty)
+          if (stack != null && stack.isNotEmpty) {
+            add(name, ts - stack.removeLast());
+          }
+      }
+    }
+    final names = total.keys.toList()
+      ..sort((a, b) => total[b]!.compareTo(total[a]!));
+    return [
+      'TIMELINE (name total_ms count worst_ms):',
+      for (final n in names.take(25))
+        '  $n ${(total[n]! / 1000).toStringAsFixed(1)} ${count[n]} ${(worst[n]! / 1000).toStringAsFixed(1)}',
+    ];
   }
 
   Future<List<String>> summary({int top = 90}) async {

@@ -110,7 +110,10 @@ Future<PerfResult> measure(
   );
   results.add(r);
   if (profiler.available) {
-    for (final l in await profiler.summary()) {
+    for (final l in [
+      ...await profiler.timelineSummary(),
+      ...await profiler.summary(),
+    ]) {
       // ignore: avoid_print
       print('PERF_PROFILE $name $l');
     }
