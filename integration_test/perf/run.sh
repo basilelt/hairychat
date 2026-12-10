@@ -8,7 +8,7 @@ phase=${1:-scenarios}
 label=${2:-run}
 device=${3:-linux}
 root=${PERF_ROOT:-$HOME/.cache/hairychat-perf}
-export PERF_OUT=${PERF_OUT:-$PWD/perf_out} PERF_LABEL=$label
+export PERF_OUT=${PERF_OUT:-$(cd "$(dirname "$0")" && pwd)/out} PERF_LABEL=$label
 mkdir -p "$PERF_OUT"
 cmd=(flutter drive --profile -d "$device"
   --driver=integration_test/perf/driver.dart
@@ -25,6 +25,7 @@ if [ "$device" != linux ]; then
   PERF_OUT=$PERF_OUT "${cmd[@]}"
   exit
 fi
+export NO_AT_BRIDGE=1
 export __EGL_VENDOR_LIBRARY_FILENAMES=${__EGL_VENDOR_LIBRARY_FILENAMES:-/usr/share/glvnd/egl_vendor.d/50_mesa.json}
 home=$root/home
 if [ "$phase" = login ]; then

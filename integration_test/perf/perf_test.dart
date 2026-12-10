@@ -28,392 +28,505 @@ const only = String.fromEnvironment('PERF_ONLY');
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('perf $phase', (widgetTester) async {
-    final launch = Stopwatch()..start();
-    if (layout == 'narrow') {
-      widgetTester.view.devicePixelRatio = 2;
-      widgetTester.view.physicalSize = const Size(900, 1800);
-      addTearDown(widgetTester.view.reset);
-    }
-    final tester = await widgetTester.startFluffyChatTest();
-
-    Future<void> settle([int maxFrames = 40]) async {
-      for (var i = 0; i < maxFrames; i++) {
-        await widgetTester.pump(const Duration(milliseconds: 50));
-        if (!widgetTester.binding.hasScheduledFrame) break;
+  testWidgets(
+    'perf $phase',
+    (widgetTester) async {
+      final launch = Stopwatch()..start();
+      if (layout == 'narrow') {
+        widgetTester.view.devicePixelRatio = 2;
+        widgetTester.view.physicalSize = const Size(900, 1800);
+        addTearDown(widgetTester.view.reset);
       }
-    }
+      final tester = await widgetTester.startFluffyChatTest();
 
-    Future<void> until(
-      Finder finder, {
-      Duration timeout = const Duration(seconds: 20),
-    }) async {
-      final end = DateTime.now().add(timeout);
-      while (finder.evaluate().isEmpty) {
-        if (DateTime.now().isAfter(end)) {
-          throw Exception(
-            'timeout waiting for ${finder.describeMatch(Plurality.one)}',
-          );
+      Future<void> settle([int maxFrames = 40]) async {
+        for (var i = 0; i < maxFrames; i++) {
+          await widgetTester.pump(const Duration(milliseconds: 50));
+          if (!widgetTester.binding.hasScheduledFrame) break;
         }
-        await widgetTester.pump(const Duration(milliseconds: 16));
       }
-    }
 
-    Future<void> tap(Finder finder, {int index = 0}) async {
-      await until(finder);
-      await widgetTester.tap(finder.at(index), warnIfMissed: false);
-      await settle();
-    }
+      Future<void> until(
+        Finder finder, {
+        Duration timeout = const Duration(seconds: 20),
+      }) async {
+        final end = DateTime.now().add(timeout);
+        while (finder.evaluate().isEmpty) {
+          if (DateTime.now().isAfter(end)) {
+            throw Exception(
+              'timeout waiting for ${finder.describeMatch(Plurality.one)}',
+            );
+          }
+          await widgetTester.pump(const Duration(milliseconds: 16));
+        }
+      }
 
-    if (phase == 'login') {
-      await tester.waitFor(IntroPage);
-      final sw = Stopwatch()..start();
-      final matrix = Matrix.of(widgetTester.element(find.byType(IntroPage)));
-      final client = await matrix.getLoginClient();
-      await client.checkHomeserver(Uri.parse('http://$homeserver'));
-      await client.login(
-        LoginType.mLoginPassword,
-        identifier: AuthenticationUserIdentifier(user: user1Name),
-        password: user1Pw,
+      Future<void> tap(Finder finder, {int index = 0}) async {
+        await until(finder);
+        await widgetTester.tap(finder.at(index), warnIfMissed: false);
+        await settle();
+      }
+
+      if (phase == 'login') {
+        await tester.waitFor(IntroPage);
+        final sw = Stopwatch()..start();
+        final matrix = Matrix.of(widgetTester.element(find.byType(IntroPage)));
+        final client = await matrix.getLoginClient();
+        await client.checkHomeserver(Uri.parse('http://$homeserver'));
+        await client.login(
+          LoginType.mLoginPassword,
+          identifier: AuthenticationUserIdentifier(user: user1Name),
+          password: user1Pw,
+        );
+        await realDelay(widgetTester, const Duration(seconds: 2));
+        FluffyChatApp.router.go('/rooms');
+        await tester.waitFor(ChatListItem, timeout: const Duration(minutes: 3));
+        await client.onSync.stream.firstWhere((_) => client.prevBatch != null);
+        // ignore: avoid_print
+        print(
+          'PERF_RESULT {"name":"login_to_first_sync","wall_ms":${sw.elapsedMilliseconds}}',
+        );
+        await realDelay(widgetTester, const Duration(seconds: 15));
+        return;
+      }
+
+      await until(
+        find.byType(ChatListItem),
+        timeout: const Duration(minutes: 3),
       );
-      await realDelay(widgetTester, const Duration(seconds: 2));
-      FluffyChatApp.router.go('/rooms');
-      await tester.waitFor(ChatListItem, timeout: const Duration(minutes: 3));
-      await client.onSync.stream.firstWhere((_) => client.prevBatch != null);
+      launch.stop();
       // ignore: avoid_print
       print(
-        'PERF_RESULT {"name":"login_to_first_sync","wall_ms":${sw.elapsedMilliseconds}}',
+        'PERF_RESULT {"name":"startup_to_chat_list","wall_ms":${launch.elapsedMilliseconds}}',
       );
-      await realDelay(widgetTester, const Duration(seconds: 15));
-      return;
-    }
+      results.add(
+        PerfResult(
+          'startup_to_chat_list',
+          launch.elapsedMilliseconds,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+        ),
+      );
+      if (profileCpu) await profiler.connect();
+      await realDelay(widgetTester, const Duration(seconds: 10));
 
-    await tester.waitFor(ChatListItem, timeout: const Duration(minutes: 3));
-    launch.stop();
-    // ignore: avoid_print
-    print(
-      'PERF_RESULT {"name":"startup_to_chat_list","wall_ms":${launch.elapsedMilliseconds}}',
-    );
-    results.add(
-      PerfResult(
-        'startup_to_chat_list',
-        launch.elapsedMilliseconds,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-      ),
-    );
-    if (profileCpu) await profiler.connect();
-    await realDelay(widgetTester, const Duration(seconds: 10));
-
-    BuildContext ctx() => widgetTester.element(find.byType(ChatList));
-    Client client() => Matrix.of(ctx()).client;
-    Room room(String name) => client().rooms.firstWhere((r) => r.name == name);
-    Future<void> go(String path) async {
-      FluffyChatApp.router.go(path);
-      await settle();
-    }
-
-    Future<void> home() async {
-      await AppSettings.displayNavigationRail.setItem(false);
-      widgetTester.view.physicalSize = const Size(901, 1800);
-      await settle();
-      widgetTester.view.physicalSize = const Size(900, 1800);
-      await go('/rooms');
-      final list = find.byType(ChatList);
-      if (list.evaluate().isNotEmpty) {
-        widgetTester.state<ChatListController>(list).clearActiveSpace();
+      BuildContext ctx() => widgetTester.element(find.byType(ChatList));
+      Client client() => Matrix.of(ctx()).client;
+      Room room(String name) =>
+          client().rooms.firstWhere((r) => r.name == name);
+      Future<void> go(String path) async {
+        FluffyChatApp.router.go(path);
         await settle();
       }
-      await until(find.byType(ChatListItem));
-    }
 
-    Future<void> scenario(String name, Future<void> Function() body) async {
-      if (only.isNotEmpty && !only.split(',').contains(name)) return;
-      try {
-        await measure(binding, name, body);
-      } catch (e) {
-        // ignore: avoid_print
-        print('PERF_FAILED $name $e');
-        results.add(PerfResult(name, -1, 0, 0, 0, 0, 0, 0, 0, 0));
-      }
-      try {
-        await home();
-      } catch (e) {
-        // ignore: avoid_print
-        print('PERF_FAILED home_after_$name $e');
-      }
-    }
-
-    Future<void> flingList(Finder f, {int times = 3, double dy = -900}) async {
-      for (var i = 0; i < times; i++) {
-        await widgetTester.fling(f, Offset(0, dy), 4000);
+      Future<void> home() async {
+        await AppSettings.displayNavigationRail.setItem(false);
+        widgetTester.view.physicalSize = const Size(901, 1800);
         await settle();
+        widgetTester.view.physicalSize = const Size(900, 1800);
+        await go('/rooms');
+        final list = find.byType(ChatList);
+        if (list.evaluate().isNotEmpty) {
+          widgetTester.state<ChatListController>(list).clearActiveSpace();
+          await settle();
+        }
+        await until(find.byType(ChatListItem));
       }
-    }
 
-    Future<void> openChat(String roomName) async {
-      await go('/rooms/${room(roomName).id}');
-      await until(find.byType(ChatView));
-      await until(find.byType(Message));
-    }
-
-    await scenario('chat_list_fling', () async {
-      final list = find.byType(CustomScrollView).first;
-      await flingList(list, times: 4);
-      await flingList(list, times: 4, dy: 900);
-    });
-
-    await scenario('chat_list_search', () async {
-      await tap(find.byType(TextField).first);
-      await widgetTester.enterText(find.byType(TextField).first, 'Group 01');
-      await settle();
-      await widgetTester.enterText(find.byType(TextField).first, '');
-      await settle();
-    });
-
-    await scenario('chat_list_filter_chips', () async {
-      for (var i = 1; i < 4; i++) {
-        await tap(find.byType(FilterChip), index: i);
+      Future<void> scenario(
+        String name,
+        Future<void> Function() body, {
+        Future<void> Function()? setup,
+      }) async {
+        if (only.isNotEmpty && !only.split(',').contains(name)) return;
+        try {
+          await setup?.call();
+          await measure(binding, name, body);
+        } catch (e) {
+          // ignore: avoid_print
+          print('PERF_FAILED $name $e');
+          results.add(PerfResult(name, -1, 0, 0, 0, 0, 0, 0, 0, 0));
+        }
+        try {
+          await home();
+        } catch (e) {
+          // ignore: avoid_print
+          print('PERF_FAILED home_after_$name $e');
+        }
       }
-      await tap(find.byType(FilterChip));
-    });
 
-    await scenario('chat_list_idle_live', () async {
-      await idle(binding, Duration(seconds: idleSeconds));
-    });
-
-    await scenario('rail_open', () async {
-      await tap(find.byIcon(Icons.menu));
-      await until(find.byType(NaviRailItem));
-    });
-
-    await scenario('space_switch_x10', () async {
-      await tap(find.byIcon(Icons.menu));
-      for (var i = 0; i < 10; i++) {
-        await tap(find.byTooltip('Space ${i % 4}'));
-        await until(find.text('Search'), timeout: const Duration(seconds: 10));
-        await tap(find.byTooltip('Chats'));
+      Future<void> flingList(
+        Finder f, {
+        int times = 3,
+        double dy = -900,
+      }) async {
+        for (var i = 0; i < times; i++) {
+          await widgetTester.fling(f, Offset(0, dy), 4000);
+          await settle();
+        }
       }
-    });
 
-    await scenario('space_view_scroll', () async {
-      await tap(find.byIcon(Icons.menu));
-      await tap(find.byTooltip('Space 0'));
-      await flingList(find.byType(CustomScrollView).first, times: 3);
-    });
-
-    await scenario('rail_scroll', () async {
-      await tap(find.byIcon(Icons.menu));
-      await flingList(find.byType(ListView).first, times: 2, dy: -500);
-    });
-
-    await scenario('open_close_chat_x5', () async {
-      for (var i = 0; i < 5; i++) {
-        await tap(find.byType(ChatListItem), index: i + 2);
+      Future<void> openChat(String roomName) async {
+        final sw = Stopwatch()..start();
+        FluffyChatApp.router.go('/rooms/${room(roomName).id}');
         await until(find.byType(ChatView));
-        await tap(find.byTooltip('Back'));
+        final view = sw.elapsedMilliseconds;
+        await until(find.byType(Message));
+        // ignore: avoid_print
+        print(
+          'PERF_PHASE open_chat view_ms=$view first_message_ms=${sw.elapsedMilliseconds}',
+        );
+        await settle();
       }
-    });
 
-    await scenario('open_hot_chat', () => openChat('Hot 0'));
-
-    await scenario('chat_timeline_scroll', () async {
-      await openChat('Hot 1');
-      await flingList(find.byType(Scrollable).first, times: 8, dy: 800);
-    });
-
-    await scenario('chat_history_to_top', () async {
-      await openChat('Hot 2');
-      await flingList(find.byType(Scrollable).first, times: 25, dy: 1500);
-    });
-
-    await scenario('composer_typing', () async {
-      await openChat('Hot 3');
-      final input = find.byKey(const Key('chat_input_field'));
-      var text = '';
-      for (final ch in 'hello this is a typing test'.split('')) {
-        text += ch;
-        await widgetTester.enterText(input, text);
-        await widgetTester.pump(const Duration(milliseconds: 60));
-      }
-      await widgetTester.enterText(input, '');
-      await settle();
-    });
-
-    await scenario('mention_autocomplete', () async {
-      await openChat('Bridge-like 0 (500)');
-      final input = find.byKey(const Key('chat_input_field'));
-      await widgetTester.enterText(input, '@use');
-      await settle();
-      await widgetTester.enterText(input, '@user00');
-      await settle();
-    });
-
-    await scenario('emoji_autocomplete', () async {
-      await openChat('Hot 3');
-      final input = find.byKey(const Key('chat_input_field'));
-      await widgetTester.enterText(input, ':smi');
-      await settle();
-      await widgetTester.enterText(input, ':pack0');
-      await settle();
-    });
-
-    await scenario('send_text', () async {
-      await openChat('Hot 4');
-      final input = find.byKey(const Key('chat_input_field'));
-      final text = 'perf message ${DateTime.now().microsecondsSinceEpoch}';
-      await widgetTester.enterText(input, text);
-      await settle();
-      await tap(find.byKey(const Key('send_button')));
-      await until(find.textContaining(text, findRichText: true));
-    });
-
-    await scenario('message_long_press_menu', () async {
-      await openChat('Hot 5');
-      await widgetTester.longPress(
-        find.byType(Message).first,
-        warnIfMissed: false,
-      );
-      await settle();
-    });
-
-    await scenario('image_viewer_open', () async {
-      await openChat('Hot 6');
-      for (
-        var i = 0;
-        i < 15 && find.byType(ImageBubble).evaluate().isEmpty;
-        i++
-      ) {
-        await flingList(find.byType(Scrollable).first, times: 1, dy: 800);
-      }
-      await tap(find.byType(ImageBubble));
-      await settle(80);
-    });
-
-    await scenario('emoji_picker_open', () async {
-      await openChat('Hot 7');
-      await tap(find.byTooltip('Emojis'));
-    });
-
-    await scenario('emoji_picker_scroll', () async {
-      await openChat('Hot 7');
-      await tap(find.byTooltip('Emojis'));
-      await flingList(find.byType(Scrollable).last, times: 3);
-    });
-
-    await scenario('sticker_tab_open', () async {
-      await openChat('Hot 7');
-      await tap(find.byTooltip('Emojis'));
-      await tap(find.text('Stickers'));
-    });
-
-    await scenario('sticker_picker_scroll', () async {
-      await openChat('Hot 7');
-      await tap(find.byTooltip('Emojis'));
-      await tap(find.text('Stickers'));
-      await flingList(find.byType(Scrollable).last, times: 3);
-    });
-
-    await scenario('room_details_500', () async {
-      await go('/rooms/${room('Bridge-like 0 (500)').id}/details');
-      await until(find.text('Chat details'));
-    });
-
-    await scenario('room_members_500', () async {
-      await go('/rooms/${room('Bridge-like 0 (500)').id}/details/members');
-      await flingList(find.byType(Scrollable).first, times: 4);
-    });
-
-    for (final sub in ['access', 'permissions', 'invite', 'emotes']) {
-      await scenario('room_settings_$sub', () async {
-        await go('/rooms/${room('Hot 0').id}/details/$sub');
+      await scenario('chat_list_fling', () async {
+        final list = find.byType(CustomScrollView).first;
+        await flingList(list, times: 4);
+        await flingList(list, times: 4, dy: 900);
       });
-    }
 
-    await scenario('room_encryption', () async {
-      await go('/rooms/${room('Hot 0').id}/encryption');
-    });
+      await scenario('chat_list_search', () async {
+        await tap(find.byType(TextField).first);
+        await widgetTester.enterText(find.byType(TextField).first, 'Group 01');
+        await settle();
+        await widgetTester.enterText(find.byType(TextField).first, '');
+        await settle();
+      });
 
-    await scenario('room_search', () async {
-      await go('/rooms/${room('Hot 0').id}/search');
-      await widgetTester.enterText(find.byType(TextField).first, 'meeting');
-      await settle(80);
-    });
+      await scenario('chat_list_filter_chips', () async {
+        for (var i = 1; i < 4; i++) {
+          await tap(find.byType(FilterChip), index: i);
+        }
+        await tap(find.byType(FilterChip));
+      });
 
-    await scenario('stickers_room_emotes_editor', () async {
-      await go('/rooms/${room('Stickers').id}/details/emotes');
-      await flingList(find.byType(Scrollable).first, times: 3);
-    });
+      await scenario('chat_list_idle_live', () async {
+        await idle(binding, Duration(seconds: idleSeconds));
+      });
 
-    for (final page in [
-      'settings',
-      'settings/notifications',
-      'settings/style',
-      'settings/devices',
-      'settings/chat',
-      'settings/chat/emotes',
-      'settings/homeserver',
-      'settings/security',
-      'settings/security/ignorelist',
-      'settings/security/password',
-      'settings/security/3pid',
-      'newprivatechat',
-      'newgroup',
-      'newspace',
-      'archive',
-    ]) {
-      await scenario('page_${page.replaceAll('/', '_')}', () async {
-        await go('/rooms/$page');
+      await scenario('rail_open', () async {
+        await tap(find.byIcon(Icons.menu));
+        await until(find.byType(NaviRailItem));
+      });
+
+      await scenario('space_switch_x10', () async {
+        await tap(find.byIcon(Icons.menu));
+        for (var i = 0; i < 10; i++) {
+          await tap(find.byTooltip('Space ${i % 4}'));
+          await until(
+            find.text('Search'),
+            timeout: const Duration(seconds: 10),
+          );
+          await tap(find.byTooltip('Chats'));
+        }
+      });
+
+      await scenario('space_view_scroll', () async {
+        await tap(find.byIcon(Icons.menu));
+        await tap(find.byTooltip('Space 0'));
+        await flingList(find.byType(CustomScrollView).first, times: 3);
+      });
+
+      await scenario('rail_scroll', () async {
+        await tap(find.byIcon(Icons.menu));
+        await flingList(find.byType(ListView).first, times: 2, dy: -500);
+      });
+
+      await scenario('open_close_chat_x5', () async {
+        for (var i = 0; i < 5; i++) {
+          await tap(find.byType(ChatListItem), index: i + 2);
+          await until(find.byType(ChatView));
+          await tap(find.byTooltip('Back'));
+        }
+      });
+
+      await scenario('open_hot_chat', () => openChat('Hot 0'));
+
+      await scenario(
+        'chat_timeline_scroll',
+        () async {
+          await flingList(find.byType(Scrollable).first, times: 8, dy: 800);
+        },
+        setup: () async {
+          await openChat('Hot 1');
+        },
+      );
+
+      await scenario(
+        'chat_history_to_top',
+        () async {
+          await flingList(find.byType(Scrollable).first, times: 25, dy: 1500);
+        },
+        setup: () async {
+          await openChat('Hot 2');
+        },
+      );
+
+      await scenario(
+        'composer_typing',
+        () async {
+          final input = find.byKey(const Key('chat_input_field'));
+          var text = '';
+          for (final ch in 'hello this is a typing test'.split('')) {
+            text += ch;
+            await widgetTester.enterText(input, text);
+            await widgetTester.pump(const Duration(milliseconds: 60));
+          }
+          await widgetTester.enterText(input, '');
+          await settle();
+        },
+        setup: () async {
+          await openChat('Hot 3');
+        },
+      );
+
+      await scenario(
+        'mention_autocomplete',
+        () async {
+          final input = find.byKey(const Key('chat_input_field'));
+          await widgetTester.enterText(input, '@use');
+          await settle();
+          await widgetTester.enterText(input, '@user00');
+          await settle();
+        },
+        setup: () async {
+          await openChat('Bridge-like 0 (500)');
+        },
+      );
+
+      await scenario(
+        'emoji_autocomplete',
+        () async {
+          final input = find.byKey(const Key('chat_input_field'));
+          await widgetTester.enterText(input, ':smi');
+          await settle();
+          await widgetTester.enterText(input, ':pack0');
+          await settle();
+        },
+        setup: () async {
+          await openChat('Hot 3');
+        },
+      );
+
+      await scenario(
+        'send_text',
+        () async {
+          final input = find.byKey(const Key('chat_input_field'));
+          final text = 'perf message ${DateTime.now().microsecondsSinceEpoch}';
+          await widgetTester.enterText(input, text);
+          await settle();
+          await widgetTester.tap(
+            find.byKey(const Key('send_button')).first,
+            warnIfMissed: false,
+          );
+          await widgetTester.pump(const Duration(milliseconds: 200));
+          if (find.byKey(const Key('send_button')).evaluate().isNotEmpty) {
+            await widgetTester.testTextInput.receiveAction(
+              TextInputAction.send,
+            );
+          }
+          await until(find.textContaining(text, findRichText: true));
+        },
+        setup: () async {
+          await openChat('Hot 4');
+        },
+      );
+
+      await scenario(
+        'message_long_press_menu',
+        () async {
+          await widgetTester.longPress(
+            find.byType(Message).first,
+            warnIfMissed: false,
+          );
+          await settle();
+        },
+        setup: () async {
+          await openChat('Hot 5');
+        },
+      );
+
+      await scenario(
+        'image_viewer_open',
+        () async {
+          await tap(find.byType(ImageBubble));
+          await settle(80);
+        },
+        setup: () async {
+          await openChat('Hot 6');
+          for (
+            var i = 0;
+            i < 15 && find.byType(ImageBubble).evaluate().isEmpty;
+            i++
+          ) {
+            await flingList(find.byType(Scrollable).first, times: 1, dy: 800);
+          }
+        },
+      );
+
+      await scenario(
+        'emoji_picker_open',
+        () async {
+          await tap(find.byTooltip('Emojis'));
+        },
+        setup: () async {
+          await openChat('Hot 7');
+        },
+      );
+
+      await scenario(
+        'emoji_picker_scroll',
+        () async {
+          await flingList(find.byType(Scrollable).last, times: 3);
+        },
+        setup: () async {
+          await openChat('Hot 7');
+          await tap(find.byTooltip('Emojis'));
+        },
+      );
+
+      await scenario(
+        'sticker_tab_open',
+        () async {
+          await tap(find.text('Stickers'));
+        },
+        setup: () async {
+          await openChat('Hot 7');
+          await tap(find.byTooltip('Emojis'));
+        },
+      );
+
+      await scenario(
+        'sticker_picker_scroll',
+        () async {
+          await flingList(find.byType(Scrollable).last, times: 3);
+        },
+        setup: () async {
+          await openChat('Hot 7');
+          await tap(find.byTooltip('Emojis'));
+          await tap(find.text('Stickers'));
+        },
+      );
+
+      await scenario('room_details_500', () async {
+        await go('/rooms/${room('Bridge-like 0 (500)').id}/details');
+        await until(find.text('Chat details'));
+      });
+
+      await scenario('room_members_500', () async {
+        await go('/rooms/${room('Bridge-like 0 (500)').id}/details/members');
+        await flingList(find.byType(Scrollable).first, times: 4);
+      });
+
+      for (final sub in ['access', 'permissions', 'invite', 'emotes']) {
+        await scenario('room_settings_$sub', () async {
+          await go('/rooms/${room('Hot 0').id}/details/$sub');
+        });
+      }
+
+      await scenario('room_encryption', () async {
+        await go('/rooms/${room('Hot 0').id}/encryption');
+      });
+
+      await scenario('room_search', () async {
+        await go('/rooms/${room('Hot 0').id}/search');
+        await widgetTester.enterText(find.byType(TextField).first, 'meeting');
         await settle(80);
       });
-    }
 
-    await scenario('theme_dark_switch', () async {
-      final theme = ThemeController.of(ctx());
-      await theme.setThemeMode(ThemeMode.dark);
-      await settle();
-      await theme.setThemeMode(ThemeMode.light);
-      await settle();
-    });
+      await scenario('stickers_room_emotes_editor', () async {
+        await go('/rooms/${room('Stickers').id}/details/emotes');
+        await flingList(find.byType(Scrollable).first, times: 3);
+      });
 
-    await scenario('app_resume', () async {
-      binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-      await Future<void>.delayed(const Duration(seconds: 2));
-      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      await settle();
-      await until(find.byType(ChatListItem));
-    });
+      for (final page in [
+        'settings',
+        'settings/notifications',
+        'settings/style',
+        'settings/devices',
+        'settings/chat',
+        'settings/chat/emotes',
+        'settings/homeserver',
+        'settings/security',
+        'settings/security/ignorelist',
+        'settings/security/password',
+        'settings/security/3pid',
+        'newprivatechat',
+        'newgroup',
+        'newspace',
+        'archive',
+      ]) {
+        await scenario('page_${page.replaceAll('/', '_')}', () async {
+          await go('/rooms/$page');
+          await settle(80);
+        });
+      }
 
-    await scenario(
-      'idle_chat_list',
-      () => idle(binding, Duration(seconds: idleSeconds)),
-    );
-    await scenario('idle_chat', () async {
-      await openChat('Hot 0');
-      await idle(binding, Duration(seconds: idleSeconds));
-    });
-    await scenario('idle_space_view', () async {
-      await tap(find.byIcon(Icons.menu));
-      await tap(find.byTooltip('Space 0'));
-      await idle(binding, Duration(seconds: idleSeconds));
-    });
-    await scenario('idle_settings', () async {
-      await go('/rooms/settings');
-      await idle(binding, Duration(seconds: idleSeconds));
-    });
-    await scenario('idle_emoji_picker', () async {
-      await openChat('Hot 7');
-      await tap(find.byTooltip('Emojis'));
-      await idle(binding, Duration(seconds: idleSeconds));
-    });
+      await scenario('theme_dark_switch', () async {
+        final theme = ThemeController.of(ctx());
+        await theme.setThemeMode(ThemeMode.dark);
+        await settle();
+        await theme.setThemeMode(ThemeMode.light);
+        await settle();
+      });
 
-    publishResults(binding);
-    expect(ChatList, isNotNull);
-  }, timeout: const Timeout(Duration(minutes: 40)));
+      await scenario('app_resume', () async {
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await Future<void>.delayed(const Duration(seconds: 2));
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await settle();
+        await until(find.byType(ChatListItem));
+      });
+
+      Future<void> idleBody() => idle(binding, Duration(seconds: idleSeconds));
+      Future<void> settleIdle() =>
+          realDelay(widgetTester, const Duration(seconds: 3));
+      await scenario('idle_chat_list', idleBody);
+      await scenario(
+        'idle_chat',
+        idleBody,
+        setup: () async {
+          await openChat('Hot 0');
+          await settleIdle();
+        },
+      );
+      await scenario(
+        'idle_space_view',
+        idleBody,
+        setup: () async {
+          await tap(find.byIcon(Icons.menu));
+          await tap(find.byTooltip('Space 0'));
+          await settleIdle();
+        },
+      );
+      await scenario(
+        'idle_settings',
+        idleBody,
+        setup: () async {
+          await go('/rooms/settings');
+          await settleIdle();
+        },
+      );
+      await scenario(
+        'idle_emoji_picker',
+        idleBody,
+        setup: () async {
+          await openChat('Hot 7');
+          await tap(find.byTooltip('Emojis'));
+          await settleIdle();
+        },
+      );
+
+      publishResults(binding);
+      expect(ChatList, isNotNull);
+    },
+    timeout: const Timeout(Duration(minutes: 40)),
+    semanticsEnabled: false,
+  );
 }

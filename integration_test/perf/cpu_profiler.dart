@@ -33,7 +33,7 @@ class CpuProfiler {
     await _service!.clearCpuSamples(id);
   }
 
-  Future<List<String>> summary({int top = 70}) async {
+  Future<List<String>> summary({int top = 90}) async {
     final id = _isolateId;
     if (_service == null || id == null) return [];
     final samples = await _service!.getCpuSamples(id, 0, 1 << 40);
@@ -53,7 +53,6 @@ class CpuProfiler {
             final u = f.resolvedUrl ?? '';
             return u.isNotEmpty &&
                 !u.contains('org-dartlang-sdk') &&
-                !u.contains('packages/flutter/') &&
                 !u.contains('flutter_test');
           }).toList()
           ..sort((a, b) => (b.inclusiveTicks ?? 0) - (a.inclusiveTicks ?? 0));
