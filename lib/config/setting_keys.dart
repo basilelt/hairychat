@@ -39,7 +39,11 @@ enum AppSettings<T> {
   fontSizeFactor<double>('chat.fluffy.font_size_factor', 1.0),
   hideRedactedEvents<bool>('chat.fluffy.hideRedactedEvents', false),
   hideUnknownEvents<bool>('chat.fluffy.hideUnknownEvents', true),
+  fitDiscordLimit<bool>('chat.hairy.fit_discord_limit', false),
+  fitTargetMb<double>('chat.hairy.fit_target_mb', 20.0),
   autoplayImages<bool>('chat.fluffy.autoplay_images', true),
+  autoplayGifs<String>('chat.fluffy.autoplay_gifs', 'always'),
+  autoplayVideos<String>('chat.fluffy.autoplay_videos', 'never'),
   sendTypingNotifications<bool>('chat.fluffy.send_typing_notifications', true),
   sendPublicReadReceipts<bool>('chat.fluffy.send_public_read_receipts', true),
   swipeRightToLeftToReply<bool>('chat.fluffy.swipeRightToLeftToReply', true),
@@ -51,6 +55,10 @@ enum AppSettings<T> {
     false,
   ),
   displayChatDetailsColumn('chat.fluffy.display_chat_details_column', false),
+  transcriptionModel<String>('chat.hairy.transcription_model', 'fast'),
+  transcriptionLanguage<String>('chat.hairy.transcription_language', 'auto'),
+  transcriptionWifiOnly<bool>('chat.hairy.transcription_wifi_only', true),
+  transcriptionAuto<bool>('chat.hairy.transcription_auto', false),
   // AppConfig-mirrored settings
   applicationName<String>('chat.fluffy.application_name', 'HairyChat'),
   defaultHomeserver<String>('chat.fluffy.default_homeserver', 'matrix.org'),
@@ -89,7 +97,8 @@ enum AppSettings<T> {
   knownErrorHashes<List<String>>('chat.fluffy.known_crash_hashes', []),
   checkForUpdates<bool>('chat.fluffy.check_for_updates', true),
   lastUpdateCheckDate<String>('chat.fluffy.last_update_check_date', ''),
-  fallbackLiveKitInstance<String>('chat.fluffy.fallback_live_kit_instance', '');
+  fallbackLiveKitInstance<String>('chat.fluffy.fallback_live_kit_instance', ''),
+  reportLongPress<bool>('chat.hairy.report_long_press', false);
 
   final String key;
   final T _defaultValue;
@@ -130,6 +139,11 @@ enum AppSettings<T> {
       if (fontSizeFactor != null) {
         await store.setDouble(AppSettings.fontSizeFactor.key, fontSizeFactor);
       }
+    }
+
+    if (store.getString(AppSettings.autoplayGifs.key) == null &&
+        store.getBool(AppSettings.autoplayImages.key) == false) {
+      await store.setString(AppSettings.autoplayGifs.key, 'never');
     }
 
     if (store.getBool(AppSettings.sendOnEnter.key) == null) {

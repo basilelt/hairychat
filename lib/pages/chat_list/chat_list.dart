@@ -18,6 +18,7 @@ import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/macos_desktop.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/problem_report/report_trace.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
 import 'package:fluffychat/utils/show_update_snackbar.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
@@ -93,6 +94,7 @@ class ChatListController extends State<ChatList>
   String? get activeSpaceId => _activeSpaceId;
 
   Future<void> setActiveSpace(String spaceId) async {
+    ReportTrace.startNamed('space.switch');
     await Matrix.of(context).client.getRoomById(RoomId(spaceId))!.postLoad();
     if (!mounted) return;
     if (!FluffyThemes.isColumnMode(context) &&
@@ -103,6 +105,7 @@ class ChatListController extends State<ChatList>
     setState(() {
       _activeSpaceId = spaceId;
     });
+    ReportTrace.finishAfterFrame('space.switch');
   }
 
   void clearActiveSpace() => setState(() {
@@ -148,6 +151,7 @@ class ChatListController extends State<ChatList>
       return;
     }
 
+    ReportTrace.startNamed('room.open');
     context.go('/rooms/${room.id}');
   }
 

@@ -19,6 +19,7 @@ import 'package:fluffychat/utils/notifications/notification_background_handler.d
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/notifications/show_local_notification.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/transcription/transcription_provider.dart';
 import 'package:fluffychat/utils/uia_request_manager.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
@@ -26,7 +27,6 @@ import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
@@ -142,9 +142,6 @@ class MatrixState extends State<Matrix> {
 
   Client? _loginClientCandidate;
 
-  AudioPlayer? audioPlayer;
-  final ValueNotifier<String?> voiceMessageEventId = ValueNotifier(null);
-
   Future<Client> getLoginClient() async {
     if (widget.clients.isNotEmpty && !client.isLogged()) {
       return client;
@@ -258,9 +255,12 @@ class MatrixState extends State<Matrix> {
                 context,
           );
         });
+    TranscriptionProvider.attach(c);
+    final userIdForTranscripts = c.userID;
     onLogoutSub[name] ??= c.onLoginStateChanged.stream
         .where((state) => state == LoginState.loggedOut)
         .listen((_) {
+          TranscriptionProvider.detach(c.clientName, userIdForTranscripts);
           final loggedInWithMultipleClients = widget.clients.length > 1;
 
           _cancelSubs(c.clientName);
@@ -443,8 +443,6 @@ class MatrixState extends State<Matrix> {
     onLogoutSub.clear();
     onNotification.clear();
     onUiaRequest.clear();
-
-    voiceMessageEventId.dispose();
 
     super.dispose();
   }

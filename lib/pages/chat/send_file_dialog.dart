@@ -11,10 +11,15 @@ import 'package:crop_image/crop_image.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/image_edit_geometry.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
+import 'package:fluffychat/utils/media_fit/fit_math.dart';
+import 'package:fluffychat/utils/media_fit/fit_progress_snack_bar.dart';
+import 'package:fluffychat/utils/media_fit/media_fit.dart';
+import 'package:fluffychat/utils/media_fit/video_fitter.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
@@ -22,6 +27,7 @@ import 'package:fluffychat/utils/size_string.dart';
 import 'package:fluffychat/utils/start_push_foreground_service.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/dialog_text_field.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Result;
 import 'package:mime/mime.dart';
@@ -61,6 +67,15 @@ class SendFileDialogState extends State<SendFileDialog> {
   /// object avoids drift between the preview, the upload and the extension.
   late final List<XFile> _files = List<XFile>.of(widget.files);
 
+  late bool _fit = AppSettings.fitDiscordLimit.value;
+  final int _fitTargetBytes = configuredFitTargetBytes;
+  late Future<List<FitInfo>> _fitInfos = _describeFiles();
+
+  Future<List<FitInfo>> _describeFiles() =>
+      Future.wait(_files.map((file) => describeFit(file, _fitTargetBytes)));
+
+  String get _fitTargetLabel => '${formatMb(_fitTargetBytes / 1000000)} MB';
+
   Future<void> _editImage(int index) async {
     final bytes = await _files[index].readAsBytes();
     if (!mounted) return;
@@ -79,7 +94,55 @@ class SendFileDialogState extends State<SendFileDialog> {
         name: '$baseName.png',
         length: result.length,
       );
+      _fitInfos = _describeFiles();
     });
+  }
+
+  Future<FitPrepared> _fitFile(
+    XFile xfile,
+    FitInfo info,
+    ScaffoldMessengerState scaffoldMessenger,
+  ) async {
+    final l10n = L10n.of(context);
+    final token = FitCancelToken();
+    final progress = ValueNotifier<double?>(null);
+    showFitProgressSnackBar(
+      scaffoldMessenger,
+      title: l10n.fitCompressingTo(_fitTargetLabel),
+      progress: progress,
+      cancelLabel: l10n.cancel,
+      onCancel: token.cancel,
+    );
+    final FitPrepared prepared;
+    try {
+      prepared = await prepareFitted(
+        xfile: xfile,
+        info: info,
+        targetBytes: _fitTargetBytes,
+        onProgress: (f) => progress.value = f,
+        cancel: token,
+      );
+    } finally {
+      progress.dispose();
+      scaffoldMessenger.clearSnackBars();
+    }
+    if (!ForegroundServices.platformSupported) {
+      scaffoldMessenger.showLoadingSnackBar(
+        l10n.sendingFilesDoNotExit(widget.files.length),
+      );
+    }
+    if (prepared.stillTooBig) {
+      scaffoldMessenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            prepared.fitted
+                ? l10n.fitStillTooBig(xfile.name, _fitTargetLabel)
+                : l10n.fitCouldNotFit(xfile.name, _fitTargetLabel),
+          ),
+        ),
+      );
+    }
+    return prepared;
   }
 
   Future<void> _send(String? uniqueFileType) async {
@@ -104,6 +167,25 @@ class SendFileDialogState extends State<SendFileDialog> {
         throw OtherPartyCanNotReceiveMessages();
       }
       if (!mounted) return;
+      final fitInfos = _fit ? await _fitInfos : null;
+      if (fitInfos != null) {
+        final tooLong = fitInfos.any(
+          (i) => i.needsFit && i.supported && i.tooLong,
+        );
+        if (tooLong) {
+          if (!mounted) return;
+          final answer = await showOkCancelAlertDialog(
+            context: context,
+            title: l10n.fitVideoTooLongTitle,
+            message: l10n.fitVideoTooLongBody(_fitTargetLabel),
+            okLabel: l10n.send,
+            cancelLabel: l10n.cancel,
+            useRootNavigator: false,
+          );
+          if (answer != OkCancelResult.ok) return;
+        }
+      }
+      if (!mounted) return;
       Navigator.of(context, rootNavigator: false).pop();
       final clientConfig = await Result.capture(widget.room.client.getConfig());
       final maxUploadSize =
@@ -114,18 +196,29 @@ class SendFileDialogState extends State<SendFileDialog> {
         final MatrixFile file;
         MatrixImageFile? thumbnail;
         final mimeType = xfile.mimeType ?? lookupMimeType(xfile.path);
+        var shrinkMaxDimension = compress ? 1600 : null;
+        final fitInfo = fitInfos?[i];
+        final prepared =
+            fitInfo != null && fitInfo.needsFit && fitInfo.supported
+            ? await _fitFile(xfile, fitInfo, scaffoldMessenger)
+            : null;
 
         // Generate video thumbnail
-        if (PlatformInfos.isMobile &&
+        if (prepared == null &&
+            PlatformInfos.isMobile &&
             mimeType != null &&
             mimeType.startsWith('video')) {
           thumbnail = await xfile.getVideoThumbnail();
         }
 
-        // If file is a video, shrink it!
-        if (PlatformInfos.isMobile &&
+        if (prepared != null) {
+          file = prepared.file;
+          thumbnail = prepared.thumbnail;
+          if (prepared.fitted) shrinkMaxDimension = null;
+        } else if (PlatformInfos.isMobile &&
             mimeType != null &&
             mimeType.startsWith('video')) {
+          // If file is a video, shrink it!
           final lengthResult = await Result.capture(xfile.length());
           final length = lengthResult.asValue?.value;
           scaffoldMessenger.clearSnackBars();
@@ -158,7 +251,7 @@ class SendFileDialogState extends State<SendFileDialog> {
           await widget.room.sendFileEvent(
             file,
             thumbnail: thumbnail,
-            shrinkImageMaxDimension: compress ? 1600 : null,
+            shrinkImageMaxDimension: shrinkMaxDimension,
             extraContent: label.isEmpty ? null : {'body': label},
             threadRootEventId: widget.threadRootEventId,
             threadLastEventId: widget.threadLastEventId,
@@ -177,13 +270,15 @@ class SendFileDialogState extends State<SendFileDialog> {
           await widget.room.sendFileEvent(
             file,
             thumbnail: thumbnail,
-            shrinkImageMaxDimension: compress ? 1600 : null,
+            shrinkImageMaxDimension: shrinkMaxDimension,
             extraContent: label.isEmpty ? null : {'body': label},
             threadRootEventId: widget.threadRootEventId,
             threadLastEventId: widget.threadLastEventId,
           );
         }
       }
+    } on FitCancelled {
+      return;
     } finally {
       if (ForegroundServices.platformSupported) {
         await ForegroundServices.stopService('send_files');
@@ -458,6 +553,77 @@ class SendFileDialogState extends State<SendFileDialog> {
                         ),
                       ],
                     ),
+                  FutureBuilder<List<FitInfo>>(
+                    future: _fitInfos,
+                    builder: (context, fitSnapshot) {
+                      final infos = fitSnapshot.data;
+                      if (infos == null ||
+                          !infos.any(
+                            (i) => i.kind != FitKind.other && i.supported,
+                          )) {
+                        return const SizedBox.shrink();
+                      }
+                      final l10n = L10n.of(context);
+                      final needing = infos.where(
+                        (i) => i.needsFit && i.supported,
+                      );
+                      final original = infos.fold<double>(
+                        0,
+                        (p, i) => p + i.originalBytes,
+                      );
+                      final String detail;
+                      if (needing.isEmpty) {
+                        detail = l10n.fitSizeWithinLimit(original.sizeString);
+                      } else {
+                        final estimate = infos.fold<double>(
+                          0,
+                          (p, i) =>
+                              p +
+                              (i.needsFit && i.supported
+                                  ? i.estimatedBytes ?? _fitTargetBytes
+                                  : i.originalBytes),
+                        );
+                        detail = l10n.fitSizeEstimate(
+                          original.sizeString,
+                          estimate.sizeString,
+                        );
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8.0),
+                        child: Row(
+                          crossAxisAlignment: .center,
+                          children: [
+                            Material(
+                              type: MaterialType.transparency,
+                              child: Checkbox(
+                                key: const ValueKey('send_fit_checkbox'),
+                                value: _fit,
+                                onChanged: (v) =>
+                                    setState(() => _fit = v ?? false),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                mainAxisSize: .min,
+                                crossAxisAlignment: .start,
+                                children: [
+                                  Text(
+                                    l10n.fitCompressTo(_fitTargetLabel),
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    detail,
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

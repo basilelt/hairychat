@@ -32,7 +32,15 @@ class InvitationSelectionController extends State<InvitationSelection> {
 
   String? get roomId => widget.roomId;
 
-  Future<List<User>> getContacts(BuildContext context) async {
+  Future<List<User>>? _contacts;
+
+  Future<List<User>> getContacts(BuildContext context) =>
+      _contacts ??= _loadContacts(context).catchError((Object e, StackTrace s) {
+        _contacts = null;
+        Error.throwWithStackTrace(e, s);
+      });
+
+  Future<List<User>> _loadContacts(BuildContext context) async {
     final client = Matrix.of(context).client;
     final room = client.getRoomById(RoomId(roomId!))!;
 
@@ -46,12 +54,11 @@ class InvitationSelectionController extends State<InvitationSelection> {
         .where((r) => r.isDirectChat)
         .map((r) => r.unsafeGetUserFromMemoryOrFallback(r.directChatMatrixID!))
         .toList();
-    contacts.sort(
-      (a, b) => a.calcDisplayname().toLowerCase().compareTo(
-        b.calcDisplayname().toLowerCase(),
-      ),
-    );
-    return contacts;
+    final named = [
+      for (final contact in contacts)
+        (contact, contact.calcDisplayname().toLowerCase()),
+    ]..sort((a, b) => a.$2.compareTo(b.$2));
+    return [for (final (contact, _) in named) contact];
   }
 
   Future<void> inviteAction(

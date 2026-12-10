@@ -232,6 +232,31 @@
         "type": "String",
         "placeholder": {}
     },
+    "autoplayGifs": "Autoplay GIFs",
+    "@autoplayGifs": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayVideos": "Autoplay videos",
+    "@autoplayVideos": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayAlways": "Always",
+    "@autoplayAlways": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayWifiOnly": "Only on Wi-Fi",
+    "@autoplayWifiOnly": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayNever": "Never",
+    "@autoplayNever": {
+        "type": "String",
+        "placeholder": {}
+    },
     "badServerLoginTypesException": "The homeserver supports the login types:\n{serverVersions}\nBut this app supports only:\n{supportedVersions}",
     "@badServerLoginTypesException": {
         "type": "String",
@@ -455,6 +480,67 @@
         "placeholders": {}
     },
     "chat": "Chat",
+    "transcribe": "Transcribe",
+    "transcribing": "Transcribing…",
+    "transcriptionWaiting": "Waiting…",
+    "transcript": "Transcript",
+    "transcribedOnDevice": "Transcribed on device",
+    "transcriptNoSpeech": "No speech detected",
+    "transcriptionFailed": "Could not transcribe this voice message",
+    "transcriptionAudioFailed": "This audio format cannot be transcribed on this device",
+    "transcribeAgain": "Transcribe again",
+    "showTranscript": "Show transcript",
+    "hideTranscript": "Hide transcript",
+    "transcriptionSettings": "Voice message transcription",
+    "transcriptionSettingsDescription": "Voice messages are turned into text on your device. Audio and transcripts are never sent anywhere and are not shared with the room.",
+    "transcriptionModel": "Model",
+    "transcriptionModelFast": "Fast",
+    "transcriptionModelAccurate": "Accurate",
+    "transcriptionModelBest": "Best (slow on phones)",
+    "transcriptionLanguageSetting": "Spoken language",
+    "transcriptionLanguageAuto": "Detect automatically",
+    "transcriptionWifiOnly": "Download models on Wi-Fi only",
+    "transcriptionAuto": "Transcribe incoming voice messages automatically",
+    "transcriptionAutoDescription": "Off by default. Skipped while the battery is low.",
+    "transcriptionDownloadModel": "Download model",
+    "transcriptionDownloadTitle": "Download transcription model?",
+    "transcriptionDownloadBody": "Transcription runs on your device and needs a one-time download of {size}. The model is stored in the app and can be deleted in the settings.",
+    "@transcriptionDownloadBody": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionDownloadAndTranscribe": "Download and transcribe",
+    "transcriptionDownloading": "Downloading… {percent}%",
+    "@transcriptionDownloading": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "transcriptionModelInstalled": "Downloaded ({size})",
+    "@transcriptionModelInstalled": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionModelNotInstalled": "Not downloaded ({size})",
+    "@transcriptionModelNotInstalled": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionDeleteModel": "Delete model",
+    "transcriptionWifiRequired": "Connect to Wi-Fi, or turn off Wi-Fi only in the transcription settings.",
+    "transcriptionDownloadFailed": "Download failed. It can be resumed.",
+    "transcriptionUnsupported": "Transcription is not available on this device.",
     "@chat": {
         "type": "String",
         "placeholders": {}
@@ -874,6 +960,26 @@
     "hairyCustomEmojis": "Custom",
     "hairyCustomEmojisTooltip": "Custom emoji",
     "hairyGifs": "GIFs",
+    "hairyReportProblem": "Report a problem",
+    "hairyReportIntro": "Record what is slow or broken and open a GitHub issue. Nothing is sent automatically, and you see exactly what will be shared first.",
+    "hairyReportBug": "Bug",
+    "hairyReportLag": "Lag",
+    "hairyReportDescribe": "What happened?",
+    "hairyReportStart": "Start recording",
+    "hairyReportStop": "Stop",
+    "hairyReportRecording": "Recording",
+    "hairyReportRecordingHint": "Use the app as usual, then tap Stop. Recording ends by itself after 60 seconds.",
+    "hairyReportPreparing": "Preparing report",
+    "hairyReportPreview": "Preview report",
+    "hairyReportPrivacy": "Message text, room and user names, Matrix IDs, server addresses, tokens, keys, links, IP addresses and file names are removed. Only counts and timing numbers are included. Nothing leaves this device unless you share it.",
+    "hairyReportOpenIssue": "Open GitHub issue",
+    "hairyReportShareFile": "Share file",
+    "hairyReportCopy": "Copy to clipboard",
+    "hairyReportAttachHint": "GitHub cannot take a file from a link. Share or save the report file first, then attach it to the issue.",
+    "hairyReportTitle": "Issue title",
+    "hairyReportDiscard": "Discard",
+    "hairyReportLongPress": "Long-press the menu icon to report a problem",
+    "hairyReportLongPressDescription": "Quick access from the chat list",
     "hairyGifSearchHint": "Search KLIPY",
     "hairyGifNeedsKey": "GIF search is provided by KLIPY. Create an API key at partner.klipy.com and add it here. The key stays on this device and is only sent to api.klipy.com.",
     "hairyGifOpenPartner": "Open partner.klipy.com",
@@ -2976,6 +3082,93 @@
                 "type": "String"
             },
             "message": {
+                "type": "String"
+            }
+        }
+    },
+    "fitDiscordLimit": "Fit files to Discord's free limit",
+    "fitDiscordLimitDescription": "Re-encode images and videos above the target size before sending, so rooms bridged to Discord accept them.",
+    "fitTargetSize": "Target size",
+    "fitTargetSizeMb": "{size} MB",
+    "@fitTargetSizeMb": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitTargetSizeDescription": "Discord's free upload limit is 20 MiB per file. Enter the size in MB.",
+    "fitInvalidSize": "Enter a size between 1 and 500 MB",
+    "fitCompressTo": "Compress to {size}",
+    "@fitCompressTo": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitSizeEstimate": "{original}, about {estimate} after compression",
+    "@fitSizeEstimate": {
+        "type": "String",
+        "placeholders": {
+            "original": {
+                "type": "String"
+            },
+            "estimate": {
+                "type": "String"
+            }
+        }
+    },
+    "fitSizeWithinLimit": "{original}, already within the limit",
+    "@fitSizeWithinLimit": {
+        "type": "String",
+        "placeholders": {
+            "original": {
+                "type": "String"
+            }
+        }
+    },
+    "fitVideoTooLongTitle": "Video too long for this size",
+    "fitVideoTooLongBody": "Fitting this video into {size} leaves very little quality. Send it compressed anyway?",
+    "@fitVideoTooLongBody": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitCompressingTo": "Compressing to {size}...",
+    "@fitCompressingTo": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitCouldNotFit": "{name} could not be reduced below {size} and was sent unchanged.",
+    "@fitCouldNotFit": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitStillTooBig": "{name} is still above {size} after compression.",
+    "@fitStillTooBig": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "size": {
                 "type": "String"
             }
         }

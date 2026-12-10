@@ -22,6 +22,8 @@ import 'package:fluffychat/pages/invitation_selection/invitation_selection.dart'
 import 'package:fluffychat/pages/login/login.dart';
 import 'package:fluffychat/pages/new_group/new_group.dart';
 import 'package:fluffychat/pages/new_private_chat/new_private_chat.dart';
+import 'package:fluffychat/pages/problem_report/problem_report_page.dart';
+import 'package:fluffychat/pages/problem_report/problem_report_preview.dart';
 import 'package:fluffychat/pages/settings/settings.dart';
 import 'package:fluffychat/pages/settings_3pid/settings_3pid.dart';
 import 'package:fluffychat/pages/settings_chat/settings_chat.dart';
@@ -31,6 +33,7 @@ import 'package:fluffychat/pages/settings_notifications/settings_notifications.d
 import 'package:fluffychat/pages/settings_password/settings_password.dart';
 import 'package:fluffychat/pages/settings_security/settings_security.dart';
 import 'package:fluffychat/pages/settings_style/settings_style.dart';
+import 'package:fluffychat/pages/settings_transcription/settings_transcription.dart';
 import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
 import 'package:fluffychat/pages/sticker_manager/sticker_manager.dart';
 import 'package:fluffychat/pages/sticker_sources/sticker_sources.dart';
@@ -241,6 +244,25 @@ abstract class AppRoutes {
                       redirect: loggedOutRedirect,
                     ),
                     GoRoute(
+                      path: 'report',
+                      pageBuilder: (context, state) => defaultPageBuilder(
+                        context,
+                        state,
+                        const ProblemReportPage(),
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: 'preview',
+                          pageBuilder: (context, state) => defaultPageBuilder(
+                            context,
+                            state,
+                            const ProblemReportPreview(),
+                          ),
+                        ),
+                      ],
+                      redirect: loggedOutRedirect,
+                    ),
+                    GoRoute(
                       path: 'style',
                       pageBuilder: (context, state) => defaultPageBuilder(
                         context,
@@ -285,6 +307,15 @@ abstract class AppRoutes {
                           ),
                         ),
                       ],
+                      redirect: loggedOutRedirect,
+                    ),
+                    GoRoute(
+                      path: 'transcription',
+                      pageBuilder: (context, state) => defaultPageBuilder(
+                        context,
+                        state,
+                        const SettingsTranscription(),
+                      ),
                       redirect: loggedOutRedirect,
                     ),
                     GoRoute(

@@ -9,7 +9,10 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/gif_picker/gif_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
+import 'package:fluffychat/utils/media_autoplay.dart';
+import 'package:fluffychat/utils/media_fit/fit_math.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/settings_switch_list_tile.dart';
 import 'package:go_router/go_router.dart';
@@ -59,6 +62,14 @@ class SettingsChatView extends StatelessWidget {
                   title: L10n.of(context).autoplayImages,
                   setting: AppSettings.autoplayImages,
                 ),
+              _AutoplayModeTile(
+                title: L10n.of(context).autoplayGifs,
+                setting: AppSettings.autoplayGifs,
+              ),
+              _AutoplayModeTile(
+                title: L10n.of(context).autoplayVideos,
+                setting: AppSettings.autoplayVideos,
+              ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).sendOnEnter,
                 setting: AppSettings.sendOnEnter,
@@ -71,6 +82,49 @@ class SettingsChatView extends StatelessWidget {
                 title: L10n.of(context).showThumbnailsInTimeline,
                 setting: AppSettings.showThumbnailsInTimeline,
               ),
+              SettingsSwitchListTile.adaptive(
+                key: const ValueKey('settings_fit_discord_limit'),
+                title: L10n.of(context).fitDiscordLimit,
+                subtitle: L10n.of(context).fitDiscordLimitDescription,
+                setting: AppSettings.fitDiscordLimit,
+                onChanged: (_) => controller.updateState(),
+              ),
+              if (AppSettings.fitDiscordLimit.value)
+                ListTile(
+                  key: const ValueKey('settings_fit_target_size'),
+                  title: Text(L10n.of(context).fitTargetSize),
+                  trailing: Text(
+                    L10n.of(
+                      context,
+                    ).fitTargetSizeMb(formatMb(AppSettings.fitTargetMb.value)),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  onTap: () async {
+                    final l10n = L10n.of(context);
+                    final input = await showTextInputDialog(
+                      context: context,
+                      title: l10n.fitTargetSize,
+                      message: l10n.fitTargetSizeDescription,
+                      initialText: formatMb(AppSettings.fitTargetMb.value),
+                      suffixText: 'MB',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: (input) {
+                        final v = double.tryParse(input.replaceAll(',', '.'));
+                        return v == null || v < 1 || v > 500
+                            ? l10n.fitInvalidSize
+                            : null;
+                      },
+                    );
+                    final value = double.tryParse(
+                      input?.replaceAll(',', '.') ?? '',
+                    );
+                    if (value == null) return;
+                    await AppSettings.fitTargetMb.setItem(value);
+                    controller.updateState();
+                  },
+                ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).doubleTapToReact,
                 subtitle: L10n.of(context).doubleTapToReactDescription,
@@ -173,6 +227,45 @@ class SettingsChatView extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AutoplayModeTile extends StatefulWidget {
+  final String title;
+  final AppSettings<String> setting;
+
+  const _AutoplayModeTile({required this.title, required this.setting});
+
+  @override
+  State<_AutoplayModeTile> createState() => _AutoplayModeTileState();
+}
+
+class _AutoplayModeTileState extends State<_AutoplayModeTile> {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final labels = {
+      AutoplayMode.always: l10n.autoplayAlways,
+      AutoplayMode.wifi: l10n.autoplayWifiOnly,
+      AutoplayMode.never: l10n.autoplayNever,
+    };
+    return ListTile(
+      key: ValueKey('settings_${widget.setting.name}'),
+      title: Text(widget.title),
+      trailing: DropdownButton<AutoplayMode>(
+        value: AutoplayMode.parse(widget.setting.value),
+        underline: const SizedBox.shrink(),
+        items: [
+          for (final entry in labels.entries)
+            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+        ],
+        onChanged: (mode) async {
+          if (mode == null) return;
+          await widget.setting.setItem(mode.name);
+          setState(() {});
+        },
       ),
     );
   }

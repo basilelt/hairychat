@@ -29,6 +29,7 @@ import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/ogg_opus_remuxer.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/problem_report/report_trace.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
@@ -528,6 +529,7 @@ class ChatController extends State<ChatPageWithRoom>
     loadTimelineFuture = _getTimeline();
     try {
       await loadTimelineFuture;
+      ReportTrace.finishAfterFrame('room.open');
       if (!mounted || timeline == null) return;
       // We launched the chat with a given initial event ID:
       if (initialEventId != null) {
@@ -1091,8 +1093,10 @@ class ChatController extends State<ChatPageWithRoom>
       inputFocus.requestFocus();
     } else {
       inputFocus.unfocus();
+      ReportTrace.startNamed('picker.open');
     }
     setState(() => showEmojiPicker = !showEmojiPicker);
+    ReportTrace.finishAfterFrame('picker.open');
   }
 
   void _inputFocusListener() {

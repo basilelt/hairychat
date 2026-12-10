@@ -13,6 +13,7 @@ import 'package:fluffychat/pages/chat_list/active_call_indicator.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
+import 'package:fluffychat/utils/problem_report/report_trace.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/utils/string_color.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
@@ -370,7 +371,10 @@ class _SpaceViewState extends State<SpaceView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ReportTrace.measure('space.build', () => _build(context));
+
+  Widget _build(BuildContext context) {
     final theme = Theme.of(context);
 
     final room = Matrix.of(context).client.getRoomById(RoomId(widget.spaceId));
