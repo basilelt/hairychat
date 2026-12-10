@@ -142,10 +142,11 @@ void refineTests() {
 
     test('keeps the engine placement when the span translation is absent', () {
       final prepared = prepareHtml('Un <em>exemple</em> simple');
-      const engine = 'An <em data-hs="0">example</em> simple';
       expect(
-        refineSpans(engine, prepared.spans, ['completely different']),
-        engine,
+        refineSpans('An <em data-hs="0">example</em> simple', prepared.spans, [
+          'completely different',
+        ]),
+        'An <em>example</em> simple',
       );
     });
 
