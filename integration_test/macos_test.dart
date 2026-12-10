@@ -85,15 +85,34 @@ void main() {
     await tester.waitFor('Sign in');
     await _shot(widgetTester, '01_intro_light');
 
+    Future<void> settle() => widgetTester.pump(const Duration(seconds: 1));
     await tester.tapOn('Sign in', pumpAndSettle: false);
-    await widgetTester.pump(const Duration(seconds: 1));
-    await tester.enterText(TextField, 'http://$homeserver', index: 0);
-    await tester.tapOn(RadioListTile<PublicHomeserverData>, index: 0);
-    await tester.tapOn('Continue');
+    await settle();
+    await tester.enterText(
+      TextField,
+      'http://$homeserver',
+      index: 0,
+      pumpAndSettle: false,
+    );
+    await settle();
+    await tester.tapOn(
+      RadioListTile<PublicHomeserverData>,
+      index: 0,
+      pumpAndSettle: false,
+    );
+    await settle();
+    await tester.tapOn('Continue', pumpAndSettle: false);
+    await settle();
     await tester.waitFor('Log in to http://$homeserver');
-    await tester.enterText(TextField, user1Name, index: 0);
-    await tester.enterText(TextField, user1Pw, index: 1);
-    await tester.tapOn('Login');
+    await tester.enterText(
+      TextField,
+      user1Name,
+      index: 0,
+      pumpAndSettle: false,
+    );
+    await tester.enterText(TextField, user1Pw, index: 1, pumpAndSettle: false);
+    await tester.tapOn('Login', pumpAndSettle: false);
+    await settle();
     await tester.initCryptoIdentity();
     await tester.skipNoNotificationsDialog();
     await tester.ensureGroupChatCreated();
