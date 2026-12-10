@@ -113,3 +113,9 @@ path = [
 precedence = "override"
 SPDX-FileCopyrightText = "2026 the translate-engine contributors"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["third_party/media_kit_video/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2021-Present Hitesh Kumar Saini"
+SPDX-License-Identifier = "MIT"
