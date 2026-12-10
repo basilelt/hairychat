@@ -264,6 +264,14 @@ class SettingsView extends StatelessWidget {
               onTap: () => launchUrlString(AppSettings.privacyPolicy.value),
             ),
             ListTile(
+              leading: const Icon(Icons.bug_report_outlined),
+              title: Text(L10n.of(context).hairyReportProblem),
+              onTap: () => context.go('/rooms/settings/report'),
+              tileColor: activeRoute.startsWith('/rooms/settings/report')
+                  ? theme.colorScheme.surfaceContainerHigh
+                  : null,
+            ),
+            ListTile(
               leading: const Icon(Icons.info_outline_rounded),
               title: Text(L10n.of(context).about),
               onTap: () => PlatformInfos.showDialog(context),
