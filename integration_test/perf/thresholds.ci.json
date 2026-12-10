@@ -1,0 +1,51 @@
+{
+ "chat_list_fling": {
+  "frames": 1060.0,
+  "requests_total": 116.0,
+  "ui_thread_cpu_ms": 3480.0
+ },
+ "chat_list_search": {
+  "frames": 36.0,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 270
+ },
+ "composer_typing": {
+  "frames": 228.0,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 360.0
+ },
+ "idle_chat": {
+  "frames": 5,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 960.0
+ },
+ "idle_chat_list": {
+  "frames": 8.0,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 300
+ },
+ "open_close_chat_x5": {
+  "frames": 280.0,
+  "requests_total": 168.0,
+  "ui_thread_cpu_ms": 2640.0
+ },
+ "open_hot_chat": {
+  "frames": 44.0,
+  "requests_total": 40.0,
+  "ui_thread_cpu_ms": 560.0
+ },
+ "room_settings_invite": {
+  "frames": 28.0,
+  "requests_total": 6,
+  "ui_thread_cpu_ms": 320
+ },
+ "space_switch_x10": {
+  "frames": 620.0,
+  "requests_total": 96.0,
+  "ui_thread_cpu_ms": 4600.0
+ },
+ "startup_to_chat_list": {
+  "frames": 5,
+  "ui_thread_cpu_ms": 250
+ }
+}
