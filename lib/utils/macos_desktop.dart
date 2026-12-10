@@ -22,6 +22,7 @@ DarwinInitializationSettings macosNotificationSettings(L10n l10n) =>
               FluffyChatNotificationActions.reply.name,
               l10n.reply,
               buttonTitle: l10n.send,
+              placeholder: l10n.reply,
             ),
             DarwinNotificationAction.plain(
               FluffyChatNotificationActions.markAsRead.name,

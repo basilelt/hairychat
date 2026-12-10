@@ -14,6 +14,7 @@ void main() {
         l10n,
       ).notificationCategories.single;
       expect(category.identifier, macosMessageCategory);
+      expect(category.actions.first.placeholder, isNotNull);
       expect(category.actions.map((a) => a.identifier), [
         FluffyChatNotificationActions.reply.name,
         FluffyChatNotificationActions.markAsRead.name,
