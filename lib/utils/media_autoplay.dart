@@ -20,7 +20,7 @@ enum AutoplayMode {
   );
 }
 
-enum MediaKind {
+enum AutoplayKind {
   still,
 
   /// image/gif, apng or an image flagged animated by a bridge.
@@ -36,35 +36,35 @@ enum MediaKind {
 
 bool _flag(Map<String, Object?> info, String key) => info[key] == true;
 
-MediaKind classifyMedia(String msgType, Map<String, Object?> info) {
+AutoplayKind classifyMedia(String msgType, Map<String, Object?> info) {
   final mime = info['mimetype'];
   if (msgType == MessageTypes.Image) {
     if (mime == 'image/gif' ||
         mime == 'image/apng' ||
         _flag(info, 'fi.mau.gif') ||
         _flag(info, 'is_animated')) {
-      return MediaKind.gifImage;
+      return AutoplayKind.gifImage;
     }
-    if (mime == 'image/webp') return MediaKind.maybeAnimatedImage;
-    return MediaKind.still;
+    if (mime == 'image/webp') return AutoplayKind.maybeAnimatedImage;
+    return AutoplayKind.still;
   }
   if (msgType == MessageTypes.Video) {
     return _flag(info, 'fi.mau.gif') ||
             _flag(info, 'fi.mau.autoplay') ||
             _flag(info, 'fi.mau.discord.gifv')
-        ? MediaKind.gifVideo
-        : MediaKind.video;
+        ? AutoplayKind.gifVideo
+        : AutoplayKind.video;
   }
-  return MediaKind.still;
+  return AutoplayKind.still;
 }
 
 extension MediaAutoplayEvent on Event {
-  MediaKind get mediaKind => classifyMedia(
+  AutoplayKind get autoplayKind => classifyMedia(
     messageType,
     content.tryGetMap<String, Object?>('info') ?? const {},
   );
 
-  bool get isMutedGifVideo => mediaKind == MediaKind.gifVideo;
+  bool get isMutedGifVideo => autoplayKind == AutoplayKind.gifVideo;
 
   bool get hidesVideoControls =>
       content.tryGetMap<String, Object?>('info')?['fi.mau.hide_controls'] ==
@@ -102,6 +102,11 @@ class MediaAutoplay {
   final ValueNotifier<bool> unmetered = ValueNotifier(true);
   StreamSubscription<List<ConnectivityResult>>? _sub;
 
+  Future<void> dispose() async {
+    await _sub?.cancel();
+    _sub = null;
+  }
+
   @visibleForTesting
   static Future<List<ConnectivityResult>> Function() checkConnectivity = () =>
       Connectivity().checkConnectivity();
@@ -112,17 +117,16 @@ class MediaAutoplay {
 
   void ensureStarted() {
     if (_sub != null) return;
-    try {
-      _sub = connectivityStream().listen(
+    _sub = connectivityStream().listen(
+      (r) => unmetered.value = isUnmetered(r),
+      onError: (_) => unmetered.value = true,
+    );
+    unawaited(
+      checkConnectivity().then(
         (r) => unmetered.value = isUnmetered(r),
         onError: (_) => unmetered.value = true,
-      );
-      checkConnectivity()
-          .then((r) => unmetered.value = isUnmetered(r))
-          .catchError((_) => unmetered.value = true);
-    } catch (_) {
-      unmetered.value = true;
-    }
+      ),
+    );
   }
 
   AutoplayMode get gifMode =>

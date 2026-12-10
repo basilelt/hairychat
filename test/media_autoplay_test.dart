@@ -60,36 +60,39 @@ void main() {
   });
 
   group('classifyMedia', () {
-    MediaKind image(Map<String, Object?> info) =>
+    AutoplayKind image(Map<String, Object?> info) =>
         classifyMedia(MessageTypes.Image, info);
-    MediaKind video(Map<String, Object?> info) =>
+    AutoplayKind video(Map<String, Object?> info) =>
         classifyMedia(MessageTypes.Video, info);
 
     test('image mimetypes', () {
-      expect(image({'mimetype': 'image/gif'}), MediaKind.gifImage);
-      expect(image({'mimetype': 'image/apng'}), MediaKind.gifImage);
-      expect(image({'mimetype': 'image/webp'}), MediaKind.maybeAnimatedImage);
-      expect(image({'mimetype': 'image/png'}), MediaKind.still);
-      expect(image({'mimetype': 'image/jpeg'}), MediaKind.still);
-      expect(image(const {}), MediaKind.still);
+      expect(image({'mimetype': 'image/gif'}), AutoplayKind.gifImage);
+      expect(image({'mimetype': 'image/apng'}), AutoplayKind.gifImage);
+      expect(
+        image({'mimetype': 'image/webp'}),
+        AutoplayKind.maybeAnimatedImage,
+      );
+      expect(image({'mimetype': 'image/png'}), AutoplayKind.still);
+      expect(image({'mimetype': 'image/jpeg'}), AutoplayKind.still);
+      expect(image(const {}), AutoplayKind.still);
     });
 
     test('bridge flags on images', () {
       expect(
         image({'mimetype': 'image/png', 'is_animated': true}),
-        MediaKind.gifImage,
+        AutoplayKind.gifImage,
       );
       expect(
         image({'mimetype': 'image/png', 'fi.mau.gif': true}),
-        MediaKind.gifImage,
+        AutoplayKind.gifImage,
       );
-      expect(image({'is_animated': false}), MediaKind.still);
+      expect(image({'is_animated': false}), AutoplayKind.still);
     });
 
     test('mautrix gif-as-video flags', () {
-      expect(video({'fi.mau.gif': true}), MediaKind.gifVideo);
-      expect(video({'fi.mau.autoplay': true}), MediaKind.gifVideo);
-      expect(video({'fi.mau.discord.gifv': true}), MediaKind.gifVideo);
+      expect(video({'fi.mau.gif': true}), AutoplayKind.gifVideo);
+      expect(video({'fi.mau.autoplay': true}), AutoplayKind.gifVideo);
+      expect(video({'fi.mau.discord.gifv': true}), AutoplayKind.gifVideo);
       expect(
         video({
           'mimetype': 'video/mp4',
@@ -99,20 +102,20 @@ void main() {
           'fi.mau.hide_controls': true,
           'fi.mau.no_audio': true,
         }),
-        MediaKind.gifVideo,
+        AutoplayKind.gifVideo,
       );
     });
 
     test('regular videos', () {
-      expect(video({'mimetype': 'video/mp4'}), MediaKind.video);
-      expect(video({'fi.mau.gif': false}), MediaKind.video);
-      expect(video({'fi.mau.gif': 'true'}), MediaKind.video);
+      expect(video({'mimetype': 'video/mp4'}), AutoplayKind.video);
+      expect(video({'fi.mau.gif': false}), AutoplayKind.video);
+      expect(video({'fi.mau.gif': 'true'}), AutoplayKind.video);
     });
 
     test('other message types are still', () {
       expect(
         classifyMedia(MessageTypes.File, {'mimetype': 'image/gif'}),
-        MediaKind.still,
+        AutoplayKind.still,
       );
     });
   });

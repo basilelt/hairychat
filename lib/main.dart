@@ -21,9 +21,9 @@ import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_html/universal_html.dart' as web;
+import 'package:video_player_media_kit/video_player_media_kit.dart';
 
 import 'config/setting_keys.dart';
 import 'widgets/fluffy_chat_app.dart';

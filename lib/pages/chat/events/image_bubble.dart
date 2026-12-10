@@ -77,12 +77,13 @@ class _ImageBubbleState extends State<ImageBubble> {
     if (mounted) setState(() {});
   }
 
-  MediaKind get _kind => event.messageType == MessageTypes.Sticker
-      ? MediaKind.still
-      : event.mediaKind;
+  AutoplayKind get _kind => event.messageType == MessageTypes.Sticker
+      ? AutoplayKind.still
+      : event.autoplayKind;
 
   bool get _isAnimatedCandidate =>
-      _kind == MediaKind.gifImage || _kind == MediaKind.maybeAnimatedImage;
+      _kind == AutoplayKind.gifImage ||
+      _kind == AutoplayKind.maybeAnimatedImage;
 
   bool _wantsFull(BuildContext context) {
     if (!_isAnimatedCandidate || !_active) return false;
@@ -124,7 +125,7 @@ class _ImageBubbleState extends State<ImageBubble> {
     final fit = widget.fit;
     final onTap = widget.onTap;
     final wantsFull = _wantsFull(context);
-    final showGifBadge = _kind == MediaKind.gifImage && !wantsFull;
+    final showGifBadge = _kind == AutoplayKind.gifImage && !wantsFull;
     final dpr = MediaQuery.devicePixelRatioOf(context);
 
     var borderRadius =

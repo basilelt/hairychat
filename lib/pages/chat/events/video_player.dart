@@ -119,7 +119,7 @@ class _EventVideoPlayerState extends State<EventVideoPlayer> {
         (event.infoMap as Map<String, dynamic>).tryGet<String>(
           'xyz.amorgan.blurhash',
         ) ??
-        fallbackBlurHash;
+        EventVideoPlayer.fallbackBlurHash;
     final fileDescription = event.fileDescription;
     const maxDimension = 300.0;
     final infoMap = event.content.tryGetMap<String, Object?>('info');
