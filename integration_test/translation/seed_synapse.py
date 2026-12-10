@@ -7,7 +7,7 @@ import json
 import sys
 import urllib.request
 
-base = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:18209'
+base = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:18309'
 
 
 def call(method, path, body=None, token=None):

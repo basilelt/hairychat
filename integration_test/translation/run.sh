@@ -4,10 +4,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Runs the translation integration test on Linux against a throwaway local Synapse.
-# Env: SHOTS (screenshot dir), PORT (Synapse port, default 18209)
+# Env: SHOTS (screenshot dir), PORT (Synapse port, default 18309)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-port=${PORT:-18209}
+port=${PORT:-18309}
 name=hairy-translate-synapse
 export SHOTS=${SHOTS:-$PWD/build/translate-shots}
 mkdir -p "$SHOTS"

@@ -65,9 +65,10 @@ case "$PLATFORM" in
     NDK="${ANDROID_NDK:-${ANDROID_NDK_LATEST_HOME:?set ANDROID_NDK}}"
     # API 24, Flutter's own minimum: patches/marian-pathie-android-api24
     # removes pathie-cpp's iconv/glob (bionic API 28) and nl_langinfo (26).
+    # faiss uses __m128 and relies on a transitive include that the NDK lacks.
     case "$ARCH" in
       arm64|arm64-v8a) ABI=arm64-v8a; MARCH=armv8-a ;;
-      x64|x86_64) ABI=x86_64; MARCH=x86-64-v2 ;;
+      x64|x86_64) ABI=x86_64; MARCH=x86-64-v2; EXTRA_CXX="-include immintrin.h" ;;
       *) echo "unsupported android arch: $ARCH" >&2; exit 2 ;;
     esac
     PLATFORM_FLAGS=(
@@ -126,7 +127,7 @@ if [[ -z "$DEFS" ]]; then
   echo "could not read Marian's DEFINES from build.ninja" >&2; exit 1
 fi
 echo "Marian definitions shared with the whole build: $DEFS"
-configure -DCMAKE_CXX_FLAGS="$DEFS"
+configure -DCMAKE_CXX_FLAGS="$DEFS ${EXTRA_CXX:-}"
 
 # -k 0: keep building past a failure, so one run reports every error
 # instead of the first (each CI round trip rebuilds Marian from scratch).
