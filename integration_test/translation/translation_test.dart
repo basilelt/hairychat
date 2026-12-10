@@ -21,7 +21,6 @@ import 'package:matrix/matrix.dart';
 
 import '../data/environment_constants.dart';
 import '../flows/auth_flows.dart';
-import '../flows/chat_flows.dart';
 import '../utils/fluffy_chat_tester.dart';
 
 const shotsDir = String.fromEnvironment('SHOTS', defaultValue: '');
@@ -213,15 +212,37 @@ extension on FluffyChatTester {
     );
     await shot('09-pivot-spanish');
 
-    await ensureGroupChatCreated();
-    await tapOn(ChatFlows.groupChatName);
     final matrix = Matrix.of(tester.element(find.byType(Scaffold).first));
-    final group = matrix.client.rooms.firstWhere(
-      (r) => r.getLocalizedDisplayname() == ChatFlows.groupChatName,
+    final client = matrix.client;
+    late Room encrypted;
+    await tester.runAsync(() async {
+      final id = await client.createRoom(
+        name: 'Chiffré',
+        preset: CreateRoomPreset.privateChat,
+        initialState: [
+          StateEvent(
+            type: EventTypes.Encryption,
+            content: {
+              'algorithm': Client.supportedGroupEncryptionAlgorithms.first,
+            },
+          ),
+        ],
+      );
+      await client.waitForRoomInSync(RoomId(id), join: true);
+      encrypted = client.getRoomById(RoomId(id))!;
+      await encrypted.sendTextEvent(
+        'Bonjour tout le monde, merci beaucoup pour votre aide',
+      );
+      await Future<void>.delayed(const Duration(seconds: 2));
+    });
+    expect(encrypted.encrypted, isTrue);
+    FluffyChatApp.router.go('/rooms/${encrypted.id}');
+    final message = find.descendant(
+      of: find.byType(ChatView),
+      matching: _rich('Bonjour tout le monde'),
     );
-    expect(group.encrypted, isTrue);
-    await sendMessage('Bonjour tout le monde, merci beaucoup pour votre aide');
-    await longPressOn(_rich('Bonjour tout le monde, merci beaucoup'));
+    await waitFor(message, timeout: const Duration(seconds: 30));
+    await longPressOn(message.first);
     await openMenuAndTap('Translate');
     await waitFor(
       _rich('Hello everyone'),
