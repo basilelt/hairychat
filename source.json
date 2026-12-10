@@ -1,0 +1,34 @@
+{
+  "name": "HairyChat",
+  "subtitle": "A fork of FluffyChat, the cute Matrix client",
+  "description": "Unofficial HairyChat builds for sideloading with SideStore.",
+  "iconURL": "https://raw.githubusercontent.com/basilelt/hairychat/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
+  "website": "https://github.com/basilelt/hairychat",
+  "tintColor": "#5625BA",
+  "apps": [
+    {
+      "name": "HairyChat",
+      "bundleIdentifier": "io.github.basilelt.hairychat",
+      "developerName": "basilelt",
+      "subtitle": "Matrix client",
+      "localizedDescription": "HairyChat is a Matrix client forked from FluffyChat. Push notifications are not available on sideloaded builds.",
+      "iconURL": "https://raw.githubusercontent.com/basilelt/hairychat/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
+      "tintColor": "#5625BA",
+      "screenshotURLs": [],
+      "versions": [
+        {
+          "version": "2.11.6-hairy.1",
+          "buildVersion": "3580",
+          "date": "2026-12-10T15:07:51Z",
+          "downloadURL": "https://github.com/basilelt/hairychat/releases/download/v2.11.6-hairy.1/HairyChat-2.11.6-hairy.1.ipa",
+          "localizedDescription": "HairyChat 2.11.6-hairy.1",
+          "size": 28587455,
+          "minOSVersion": "15.0"
+        }
+      ]
+    }
+  ],
+  "news": [],
+  "identifier": "io.github.basilelt.hairychat.source",
+  "sourceURL": "https://raw.githubusercontent.com/basilelt/hairychat/sidestore/source.json"
+}
