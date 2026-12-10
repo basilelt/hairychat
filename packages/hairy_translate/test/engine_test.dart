@@ -43,18 +43,24 @@ void main() {
         'lance <code>flutter run</code> demain matin, '
         '<strong>merci beaucoup</strong> !',
       );
-      final out = await engine.translate(
-        [await model('fr', 'en'), await model('en', 'es')],
-        [prepared.engineHtml],
-        html: true,
+      final chain = [await model('fr', 'en'), await model('en', 'es')];
+      final out = await engine.translate(chain, [
+        prepared.engineHtml,
+      ], html: true);
+      final spans = await engine.translate(chain, [
+        for (final s in prepared.spans) s.text,
+      ]);
+      final html = restoreHtml(
+        refineSpans(out.single, prepared.spans, spans),
+        prepared.fragments,
       );
-      final html = restoreHtml(out.single, prepared.fragments);
       expect(
         html,
         contains('<a href="https://matrix.to/#/@bob:example.org">Bob</a>'),
       );
       expect(html, contains('<code>flutter run</code>'));
-      expect(html, contains('<strong>'));
+      expect(html, matches(RegExp(r'<strong>[^<]*gracias[^<]*</strong>')));
+      expect(html, isNot(contains('data-hs')));
       expect(html.toLowerCase(), contains('mañana'));
     });
 

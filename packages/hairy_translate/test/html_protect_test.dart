@@ -150,6 +150,18 @@ void refineTests() {
       );
     });
 
+    test('merges a span the engine split into several tags', () {
+      final prepared = prepareHtml('Dis <strong>merci beaucoup</strong>');
+      expect(
+        refineSpans(
+          'Say <strong data-hs="0">thank</strong> <strong data-hs="0">you</strong>',
+          prepared.spans,
+          ['thank you'],
+        ),
+        'Say <strong>thank you</strong>',
+      );
+    });
+
     test('restores a link the engine dropped', () {
       final prepared = prepareHtml(
         'Lis <a href="https://e.com/x">ce guide</a>',

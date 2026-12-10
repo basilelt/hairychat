@@ -240,25 +240,26 @@ String refineSpans(
         .trim();
     if (wanted.isEmpty) continue;
     final snapshot = _serialize(doc);
-    final existing = doc.querySelector('[$_spanMarker="$i"]');
+    final existing = doc.querySelectorAll('[$_spanMarker="$i"]');
     var anchor = -1;
-    if (existing != null) {
-      final before = textNodes();
-      final owned = _descendants(existing);
+    if (existing.isNotEmpty) {
+      final owned = _descendants(existing.first);
       var offset = 0;
-      for (final n in before) {
+      for (final n in textNodes()) {
         if (owned.contains(n)) {
           anchor = offset;
           break;
         }
         offset += n.data.length;
       }
-      final parent = existing.parentNode!;
-      for (final n in existing.nodes.toList()) {
-        parent.insertBefore(n, existing);
+      for (final element in existing) {
+        final parent = element.parentNode!;
+        for (final n in element.nodes.toList()) {
+          parent.insertBefore(n, element);
+        }
+        element.remove();
+        _mergeText(parent);
       }
-      existing.remove();
-      _mergeText(parent);
     }
     final nodes = textNodes();
     final lower = wanted.toLowerCase();
