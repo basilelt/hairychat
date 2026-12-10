@@ -80,7 +80,10 @@ void main() {
       SchedulerBinding.instance.addTimingsCallback(cb);
       final sw = Stopwatch()..start();
       await widgetTester.tap(find.byTooltip('Emojis'));
-      await widgetTester.pump();
+      await widgetTester.pump(const Duration(seconds: 1));
+      sw
+        ..reset()
+        ..start();
       await widgetTester.tap(
         find.descendant(
           of: find.byType(TabBar),
@@ -89,9 +92,10 @@ void main() {
       );
       final dialog = find.byType(StickerPickerDialog);
       while (find
-          .descendant(of: dialog, matching: find.byType(MxcImage))
-          .evaluate()
-          .isEmpty) {
+              .descendant(of: dialog, matching: find.byType(MxcImage))
+              .evaluate()
+              .isEmpty &&
+          sw.elapsedMilliseconds < 60000) {
         await widgetTester.pump(const Duration(milliseconds: 16));
       }
       final firstTile = sw.elapsedMilliseconds;

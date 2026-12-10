@@ -216,7 +216,7 @@ extension on FluffyChatTester {
     await tester.pump(const Duration(seconds: 4));
     await shot('manager_dark');
     await theme.setThemeMode(ThemeMode.light);
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 5));
     await shot('manager_light');
 
     final png = base64Decode(
