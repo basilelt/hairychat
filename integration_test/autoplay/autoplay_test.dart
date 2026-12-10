@@ -33,11 +33,17 @@ Future<bool> advancing(WidgetTester t, Finder f) async {
   return c.value.position != start && c.value.isPlaying;
 }
 
+Future<void> settleVideos(FluffyChatTester t, int n) => t.waitForCondition(
+  'videos == $n',
+  () => videos.evaluate().length == n,
+  timeout: const Duration(seconds: 60),
+);
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('Media autoplay', (widgetTester) async {
-    await widgetTester.binding.setSurfaceSize(const Size(1100, 1100));
+    await widgetTester.binding.setSurfaceSize(const Size(1280, 1600));
     final tester = await widgetTester.startFluffyChatTest();
     await tester.setPrefs({'theme_mode': theme});
     await tester.login();
@@ -60,6 +66,7 @@ void main() {
     auto.unmetered.value = true;
     await mode('always', 'always');
     expect(fullImages, findsNWidgets(2), reason: 'gif + webp play');
+    await settleVideos(tester, vids(2));
     expect(videos, findsNWidgets(vids(2)), reason: 'bridged + regular play');
     if (hasVideo) expect(await advancing(widgetTester, videos), isTrue);
     expect(gifBadges, findsNothing);
@@ -67,6 +74,7 @@ void main() {
 
     await mode('always', 'never');
     expect(fullImages, findsNWidgets(2));
+    await settleVideos(tester, vids(1));
     expect(videos, findsNWidgets(vids(1)), reason: 'only the bridged gif');
     if (hasVideo) {
       expect(
@@ -98,6 +106,7 @@ void main() {
     auto.unmetered.value = true;
     await tester.pumpFor(const Duration(seconds: 6));
     expect(fullImages, findsNWidgets(2));
+    await settleVideos(tester, vids(2));
     expect(videos, findsNWidgets(vids(2)));
 
     auto.unmetered.value = true;
@@ -109,6 +118,7 @@ void main() {
     expect(videos, findsNothing, reason: 'reduce motion');
     widgetTester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pumpFor(const Duration(seconds: 6));
+    await settleVideos(tester, vids(2));
     expect(videos, findsNWidgets(vids(2)));
 
     await tester.openRoom('Autoplay Perf');

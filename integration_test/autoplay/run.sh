@@ -18,7 +18,7 @@ mkdir -p "$SHOTS"
 dbus-run-session -- bash -c '
   echo -n test | gnome-keyring-daemon --unlock --components=secrets --foreground >/dev/null 2>&1 &
   sleep 3
-  xvfb-run -a -s "-screen 0 1280x1200x24" flutter test "$0" -d linux \
+  xvfb-run -a -s "-screen 0 1280x1600x24" flutter test "$0" -d linux \
     --dart-define=HOMESERVER=localhost:'"$PORT"' \
     --dart-define=SHOTS_DIR='"$SHOTS"' "$@"
 ' "$TEST" "$@"
