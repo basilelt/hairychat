@@ -64,6 +64,24 @@ int audioContextFor(int samples) {
   return math.min(1500, ((needed + 63) ~/ 64) * 64);
 }
 
+/// Cheap pre-check that skips digital silence, which Whisper would otherwise
+/// turn into invented text.
+bool hasSpeechEnergy(Float32List pcm) {
+  const frame = kWhisperSampleRate ~/ 50;
+  const threshold = 0.004;
+  var loud = 0;
+  var frames = 0;
+  for (var i = 0; i + frame <= pcm.length; i += frame) {
+    var sum = 0.0;
+    for (var j = i; j < i + frame; j++) {
+      sum += pcm[j] * pcm[j];
+    }
+    frames++;
+    if (math.sqrt(sum / frame) > threshold) loud++;
+  }
+  return frames > 0 && loud / frames >= 0.02;
+}
+
 int defaultWhisperThreads(int cores) => math.max(2, math.min(4, cores ~/ 2));
 
 class _Request {
@@ -264,7 +282,7 @@ void _workerMain(SendPort toMain) {
         toMain.send(_Reply.cancelled(message.id));
         return;
       }
-      if (pcm.length < kWhisperSampleRate ~/ 10) {
+      if (pcm.length < kWhisperSampleRate ~/ 10 || !hasSpeechEnergy(pcm)) {
         toMain.send(
           _Reply.ok(
             message.id,

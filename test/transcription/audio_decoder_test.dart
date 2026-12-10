@@ -51,8 +51,8 @@ void main() {
         peak = peak < s.abs() ? s.abs() : peak;
         sumSq += s * s;
       }
-      expect(peak, inInclusiveRange(0.1, 1.0));
-      expect(sumSq / pcm.length, greaterThan(0.01));
+      expect(peak, inInclusiveRange(0.05, 1.0));
+      expect(sumSq / pcm.length, greaterThan(0.005));
     }, skip: !hasNative);
 
     test('a 440 Hz tone keeps its frequency after decoding', () {

@@ -65,7 +65,9 @@ class HairyWhisperNative {
   HairyWhisperNative._(DynamicLibrary lib)
     : version = lib.lookupFunction<HwVersionC, HwVersionC>('hw_version'),
       modelLoad = lib.lookupFunction<HwLoadC, HwLoadD>('hw_model_load'),
-      modelFree = lib.lookupFunction<HwModelFreeC, HwModelFreeD>('hw_model_free'),
+      modelFree = lib.lookupFunction<HwModelFreeC, HwModelFreeD>(
+        'hw_model_free',
+      ),
       decodeOggOpus = lib.lookupFunction<HwDecodeOggC, HwDecodeOggD>(
         'hw_decode_ogg_opus',
       ),

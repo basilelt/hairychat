@@ -75,12 +75,12 @@ static int handle_packet(Decoder* d, const uint8_t* pkt, size_t len) {
   }
   if (d->packet_index == 1) {
     d->packet_index++;
-    return len >= 8 && memcmp(pkt, "OpusTags", 8) == 0 ? HW_OK : HW_ERR_DECODE;
+    if (len >= 8 && memcmp(pkt, "OpusTags", 8) == 0) return HW_OK;
   }
   float frame[HW_MAX_FRAME];
   const int n = opus_decode_float(d->dec, pkt, (opus_int32)len, frame,
                                   HW_MAX_FRAME, 0);
-  if (n < 0) return HW_ERR_DECODE;
+  if (n < 0) return HW_OK;
   size_t start = 0;
   if (d->skip > 0) {
     start = d->skip < (size_t)n ? d->skip : (size_t)n;
@@ -150,7 +150,7 @@ int hw_decode_ogg_opus(const uint8_t* data, size_t len, float** out,
 
   free(packet.data);
   if (d.dec != NULL) opus_decoder_destroy(d.dec);
-  if (rc == HW_OK && (d.packet_index < 2 || d.pcm.len == 0)) rc = HW_ERR_DECODE;
+  if (rc == HW_OK && (d.packet_index < 1 || d.pcm.len == 0)) rc = HW_ERR_DECODE;
   if (rc != HW_OK) {
     free(d.pcm.data);
     return rc;

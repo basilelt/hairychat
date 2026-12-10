@@ -37,7 +37,6 @@ set(GGML_SRC
   ${W}/ggml/src/ggml-cpu/traits.cpp
   ${W}/ggml/src/ggml-cpu/unary-ops.cpp
   ${W}/ggml/src/ggml-cpu/vec.cpp
-  ${W}/ggml/src/ggml-cpu/llamafile/sgemm.cpp
   ${W}/ggml/src/ggml-cpu/amx/amx.cpp
   ${W}/ggml/src/ggml-cpu/amx/mmq.cpp
   ${W}/ggml/src/ggml-cpu/tiled/tiled.cpp
@@ -56,6 +55,12 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64|i[3-6]86|x86)")
     ${W}/ggml/src/ggml-cpu/arch/x86/quants.c
     ${W}/ggml/src/ggml-cpu/arch/x86/repack.cpp
     ${W}/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp)
+endif()
+
+option(HAIRY_WHISPER_LLAMAFILE "Use the tinyBLAS matmul kernels" ON)
+if(HAIRY_WHISPER_LLAMAFILE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64|x86_64|amd64|AMD64)")
+  list(APPEND GGML_SRC ${W}/ggml/src/ggml-cpu/llamafile/sgemm.cpp)
+  set(HW_USE_LLAMAFILE ON)
 endif()
 
 file(GLOB OPUS_SRC
@@ -82,6 +87,10 @@ target_compile_definitions(hairy_whisper PRIVATE
   GGML_USE_CPU _GNU_SOURCE
   WHISPER_VERSION="1.9.6" HAVE_CONFIG_H)
 target_compile_options(hairy_whisper PRIVATE -O3 -ffunction-sections -fdata-sections)
+
+if(HW_USE_LLAMAFILE)
+  target_compile_definitions(hairy_whisper PRIVATE GGML_USE_LLAMAFILE=1)
+endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID
    AND CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|amd64|AMD64")

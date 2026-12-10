@@ -112,13 +112,12 @@ class TranscriptionModelManager extends ChangeNotifier {
     final running = _inflight[model];
     if (running != null) return running;
     _cancelFlags[model] = false;
-    return _inflight[model] = _download(
-      model,
-      wifiOnly: wifiOnly,
-    ).whenComplete(() {
-      _inflight.remove(model);
-      _cancelFlags.remove(model);
-    });
+    return _inflight[model] = _download(model, wifiOnly: wifiOnly).whenComplete(
+      () {
+        _inflight.remove(model);
+        _cancelFlags.remove(model);
+      },
+    );
   }
 
   Future<void> _download(
