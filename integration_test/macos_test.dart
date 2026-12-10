@@ -120,7 +120,24 @@ void main() {
     await tester.enterText(TextField, user1Pw, index: 1, pumpAndSettle: false);
     await tester.tapOn('Login', pumpAndSettle: false);
     await settle();
-    await tester.initCryptoIdentity();
+    await tester.waitFor('Set Up Crypto Identity');
+    await settle();
+    await tester.enterText(
+      TextField,
+      'WaterBeachSun12!%',
+      index: 0,
+      pumpAndSettle: false,
+    );
+    await tester.enterText(
+      TextField,
+      'WaterBeachSun12!%',
+      index: 1,
+      pumpAndSettle: false,
+    );
+    await tester.tapOn('Continue', pumpAndSettle: false);
+    await settle();
+    await tester.tapOn('Continue', pumpAndSettle: false);
+    await settle();
     await tester.skipNoNotificationsDialog();
     await tester.ensureGroupChatCreated();
     await _setTheme(widgetTester, ThemeMode.light);
