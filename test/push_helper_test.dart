@@ -128,12 +128,12 @@ Future<Scenario> setUpScenario({
     ],
   );
   await sync(s.bob);
-  await s.bob.getRoomById(s.roomId)!.join();
+  await s.bob.getRoomById(RoomId(s.roomId))!.join();
   await sync(s.bob);
   await sync(s.alice);
   await s.alice.updateUserDeviceKeys();
 
-  final id = await s.alice.getRoomById(s.roomId)!.sendTextEvent('hello bob');
+  final id = await s.alice.getRoomById(RoomId(s.roomId))!.sendTextEvent('hello bob');
   s.eventId = id!;
   if (bobSyncsMessage) {
     await sync(s.bob);

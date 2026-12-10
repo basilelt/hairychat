@@ -6,12 +6,14 @@
 import 'dart:convert';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/settings_notifications/push_rule_extensions.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -94,6 +96,32 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
         });
       }
     }
+  }
+
+  Future<void> editPushGateway() async {
+    final input = await showTextInputDialog(
+      context: context,
+      title: L10n.of(context).pushGatewayUrl,
+      hintText: 'https://push.example.org/_matrix/push/v1/notify',
+      initialText: AppSettings.pushNotificationsGatewayUrl.value,
+      keyboardType: TextInputType.url,
+      validator: (input) {
+        final uri = Uri.tryParse(input.trim());
+        return uri != null && uri.hasScheme && uri.host.isNotEmpty
+            ? null
+            : L10n.of(context).invalidUrl;
+      },
+    );
+    if (input == null) return;
+    await AppSettings.pushNotificationsGatewayUrl.setItem(input.trim());
+    final matrix = Matrix.of(context);
+    final push = matrix.backgroundPush;
+    if (push != null) {
+      for (final client in matrix.widget.clients) {
+        await push.setupFirebase(client);
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> editPushRule(PushRule rule, PushRuleKind kind) async {
