@@ -1,0 +1,478 @@
+{
+ "app_resume": {
+  "build_p99_ms": 44.8,
+  "build_worst_ms": 54.8,
+  "frames": 9,
+  "missed_build_frames": 8,
+  "requests_total": 7,
+  "ui_thread_cpu_ms": 380,
+  "wall_ms": 3271.5
+ },
+ "chat_history_to_top": {
+  "build_p99_ms": 284.5,
+  "build_worst_ms": 1162.6,
+  "frames": 1761.0,
+  "missed_build_frames": 249.0,
+  "requests_total": 118.5,
+  "ui_thread_cpu_ms": 11535.0,
+  "wall_ms": 73516.5
+ },
+ "chat_list_filter_chips": {
+  "build_p99_ms": 49.8,
+  "build_worst_ms": 60.1,
+  "frames": 216.0,
+  "missed_build_frames": 13,
+  "requests_total": 14,
+  "ui_thread_cpu_ms": 1230.0,
+  "wall_ms": 13948.5
+ },
+ "chat_list_fling": {
+  "build_p99_ms": 40.5,
+  "build_worst_ms": 61.5,
+  "frames": 577.5,
+  "missed_build_frames": 15,
+  "requests_total": 34.5,
+  "ui_thread_cpu_ms": 3510.0,
+  "wall_ms": 23782.5
+ },
+ "chat_list_idle_live": {
+  "build_p99_ms": 32.9,
+  "build_worst_ms": 42.9,
+  "frames": 7,
+  "missed_build_frames": 7,
+  "requests_total": 42.0,
+  "ui_thread_cpu_ms": 825.0,
+  "wall_ms": 45003.0
+ },
+ "chat_list_search": {
+  "build_p99_ms": 57.2,
+  "build_worst_ms": 63.1,
+  "frames": 54.0,
+  "missed_build_frames": 9,
+  "requests_total": 7,
+  "ui_thread_cpu_ms": 490,
+  "wall_ms": 3223.5
+ },
+ "chat_timeline_scroll": {
+  "build_p99_ms": 581.5,
+  "build_worst_ms": 760.2,
+  "frames": 513.0,
+  "missed_build_frames": 123.0,
+  "requests_total": 55.5,
+  "ui_thread_cpu_ms": 4035.0,
+  "wall_ms": 31914.0
+ },
+ "composer_typing": {
+  "build_p99_ms": 163.9,
+  "build_worst_ms": 176.6,
+  "frames": 90.0,
+  "missed_build_frames": 15,
+  "requests_total": 8,
+  "ui_thread_cpu_ms": 660,
+  "wall_ms": 5713.5
+ },
+ "emoji_autocomplete": {
+  "build_p99_ms": 40.0,
+  "build_worst_ms": 50.0,
+  "frames": 11,
+  "missed_build_frames": 7,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 280,
+  "wall_ms": 268
+ },
+ "emoji_picker_open": {
+  "build_p99_ms": 245.8,
+  "build_worst_ms": 245.8,
+  "frames": 12,
+  "missed_build_frames": 8,
+  "requests_total": 6,
+  "ui_thread_cpu_ms": 300,
+  "wall_ms": 534.0
+ },
+ "emoji_picker_scroll": {
+  "build_p99_ms": 86.9,
+  "build_worst_ms": 333.2,
+  "frames": 121.5,
+  "missed_build_frames": 10,
+  "requests_total": 7,
+  "ui_thread_cpu_ms": 490,
+  "wall_ms": 3070.5
+ },
+ "idle_chat": {
+  "build_p99_ms": 15.0,
+  "build_worst_ms": 25.0,
+  "frames": 5,
+  "missed_build_frames": 6,
+  "requests_total": 43.5,
+  "ui_thread_cpu_ms": 1440.0,
+  "wall_ms": 45001.5
+ },
+ "idle_chat_list": {
+  "build_p99_ms": 83.6,
+  "build_worst_ms": 83.6,
+  "frames": 7,
+  "missed_build_frames": 7,
+  "requests_total": 42.0,
+  "ui_thread_cpu_ms": 1275.0,
+  "wall_ms": 45001.5
+ },
+ "idle_emoji_picker": {
+  "build_p99_ms": 15.0,
+  "build_worst_ms": 25.0,
+  "frames": 5,
+  "missed_build_frames": 6,
+  "requests_total": 43.5,
+  "ui_thread_cpu_ms": 1365.0,
+  "wall_ms": 45001.5
+ },
+ "idle_settings": {
+  "build_p99_ms": 15.0,
+  "build_worst_ms": 25.0,
+  "frames": 5,
+  "missed_build_frames": 6,
+  "requests_total": 43.5,
+  "ui_thread_cpu_ms": 1380.0,
+  "wall_ms": 45003.0
+ },
+ "idle_space_view": {
+  "build_p99_ms": 15.0,
+  "build_worst_ms": 25.0,
+  "frames": 5,
+  "missed_build_frames": 6,
+  "requests_total": 43.5,
+  "ui_thread_cpu_ms": 1365.0,
+  "wall_ms": 45003.0
+ },
+ "image_viewer_open": {
+  "build_p99_ms": 198.1,
+  "build_worst_ms": 198.1,
+  "frames": 64.5,
+  "missed_build_frames": 11,
+  "requests_total": 9,
+  "ui_thread_cpu_ms": 580,
+  "wall_ms": 4746.0
+ },
+ "mention_autocomplete": {
+  "build_p99_ms": 21.2,
+  "build_worst_ms": 31.2,
+  "frames": 10,
+  "missed_build_frames": 6,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 280,
+  "wall_ms": 270
+ },
+ "message_long_press_menu": {
+  "build_p99_ms": 83.8,
+  "build_worst_ms": 83.8,
+  "frames": 14,
+  "missed_build_frames": 7,
+  "requests_total": 6,
+  "ui_thread_cpu_ms": 360,
+  "wall_ms": 1465.5
+ },
+ "open_close_chat_x5": {
+  "build_p99_ms": 484.6,
+  "build_worst_ms": 577.1,
+  "frames": 364.5,
+  "missed_build_frames": 130.5,
+  "requests_total": 45.0,
+  "ui_thread_cpu_ms": 4050.0,
+  "wall_ms": 40339.5
+ },
+ "open_hot_chat": {
+  "build_p99_ms": 73.3,
+  "build_worst_ms": 73.9,
+  "frames": 66.0,
+  "missed_build_frames": 11,
+  "requests_total": 9,
+  "ui_thread_cpu_ms": 650,
+  "wall_ms": 4263.0
+ },
+ "page_archive": {
+  "build_p99_ms": 39.2,
+  "build_worst_ms": 57.6,
+  "frames": 106.5,
+  "missed_build_frames": 12,
+  "requests_total": 8,
+  "ui_thread_cpu_ms": 780.0,
+  "wall_ms": 7228.5
+ },
+ "page_newgroup": {
+  "build_p99_ms": 42.8,
+  "build_worst_ms": 52.8,
+  "frames": 15.0,
+  "missed_build_frames": 8,
+  "requests_total": 6,
+  "ui_thread_cpu_ms": 370,
+  "wall_ms": 838.5
+ },
+ "page_newprivatechat": {
+  "build_p99_ms": 103.5,
+  "build_worst_ms": 103.5,
+  "frames": 16.5,
+  "missed_build_frames": 9,
+  "requests_total": 6,
+  "ui_thread_cpu_ms": 390,
+  "wall_ms": 1039.5
+ },
+ "page_newspace": {
+  "build_p99_ms": 117.8,
+  "build_worst_ms": 117.8,
+  "frames": 14,
+  "missed_build_frames": 8,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 330,
+  "wall_ms": 826.5
+ },
+ "page_settings": {
+  "build_p99_ms": 105.0,
+  "build_worst_ms": 105.0,
+  "frames": 15.0,
+  "missed_build_frames": 8,
+  "requests_total": 10,
+  "ui_thread_cpu_ms": 420,
+  "wall_ms": 807.0
+ },
+ "page_settings_chat": {
+  "build_p99_ms": 58.0,
+  "build_worst_ms": 63.6,
+  "frames": 15.0,
+  "missed_build_frames": 10,
+  "requests_total": 9,
+  "ui_thread_cpu_ms": 350,
+  "wall_ms": 816.0
+ },
+ "page_settings_chat_emotes": {
+  "build_p99_ms": 157.0,
+  "build_worst_ms": 157.0,
+  "frames": 15.0,
+  "missed_build_frames": 10,
+  "requests_total": 10,
+  "ui_thread_cpu_ms": 350,
+  "wall_ms": 1131.0
+ },
+ "page_settings_devices": {
+  "build_p99_ms": 111.7,
+  "build_worst_ms": 111.7,
+  "frames": 14,
+  "missed_build_frames": 8,
+  "requests_total": 14,
+  "ui_thread_cpu_ms": 360,
+  "wall_ms": 873.0
+ },
+ "page_settings_homeserver": {
+  "build_p99_ms": 120.8,
+  "build_worst_ms": 120.8,
+  "frames": 16.5,
+  "missed_build_frames": 8,
+  "requests_total": 10,
+  "ui_thread_cpu_ms": 390,
+  "wall_ms": 1200.0
+ },
+ "page_settings_notifications": {
+  "build_p99_ms": 117.0,
+  "build_worst_ms": 117.0,
+  "frames": 14,
+  "missed_build_frames": 8,
+  "requests_total": 11,
+  "ui_thread_cpu_ms": 390,
+  "wall_ms": 828.0
+ },
+ "page_settings_security": {
+  "build_p99_ms": 277.0,
+  "build_worst_ms": 277.0,
+  "frames": 14,
+  "missed_build_frames": 12,
+  "requests_total": 11,
+  "ui_thread_cpu_ms": 380,
+  "wall_ms": 1485.0
+ },
+ "page_settings_security_3pid": {
+  "build_p99_ms": 338.8,
+  "build_worst_ms": 338.8,
+  "frames": 15.0,
+  "missed_build_frames": 11,
+  "requests_total": 12,
+  "ui_thread_cpu_ms": 350,
+  "wall_ms": 1671.0
+ },
+ "page_settings_security_ignorelist": {
+  "build_p99_ms": 278.3,
+  "build_worst_ms": 278.3,
+  "frames": 15.0,
+  "missed_build_frames": 12,
+  "requests_total": 11,
+  "ui_thread_cpu_ms": 380,
+  "wall_ms": 1434.0
+ },
+ "page_settings_security_password": {
+  "build_p99_ms": 334.8,
+  "build_worst_ms": 334.8,
+  "frames": 14,
+  "missed_build_frames": 9,
+  "requests_total": 11,
+  "ui_thread_cpu_ms": 380,
+  "wall_ms": 1792.5
+ },
+ "page_settings_style": {
+  "build_p99_ms": 74.3,
+  "build_worst_ms": 74.5,
+  "frames": 15.0,
+  "missed_build_frames": 9,
+  "requests_total": 9,
+  "ui_thread_cpu_ms": 410,
+  "wall_ms": 855.0
+ },
+ "rail_open": {
+  "build_p99_ms": 92.8,
+  "build_worst_ms": 92.8,
+  "frames": 31.5,
+  "missed_build_frames": 12,
+  "requests_total": 7,
+  "ui_thread_cpu_ms": 490,
+  "wall_ms": 1966.5
+ },
+ "rail_scroll": {
+  "build_p99_ms": 49.6,
+  "build_worst_ms": 60.6,
+  "frames": 129.0,
+  "missed_build_frames": 13,
+  "requests_total": 9,
+  "ui_thread_cpu_ms": 855.0,
+  "wall_ms": 6388.5
+ },
+ "room_details_500": {
+  "build_p99_ms": 146.6,
+  "build_worst_ms": 146.6,
+  "frames": 14,
+  "missed_build_frames": 10,
+  "requests_total": 5,
+  "ui_thread_cpu_ms": 360,
+  "wall_ms": 892.5
+ },
+ "room_encryption": {
+  "build_p99_ms": 485.7,
+  "build_worst_ms": 485.7,
+  "frames": 57.0,
+  "missed_build_frames": 17,
+  "requests_total": 9,
+  "ui_thread_cpu_ms": 670,
+  "wall_ms": 6097.5
+ },
+ "room_members_500": {
+  "build_p99_ms": 91.0,
+  "build_worst_ms": 118.0,
+  "frames": 283.5,
+  "missed_build_frames": 27.0,
+  "requests_total": 216.0,
+  "ui_thread_cpu_ms": 2475.0,
+  "wall_ms": 12286.5
+ },
+ "room_search": {
+  "build_p99_ms": 342.8,
+  "build_worst_ms": 342.8,
+  "frames": 57.0,
+  "missed_build_frames": 14,
+  "requests_total": 8,
+  "ui_thread_cpu_ms": 580,
+  "wall_ms": 4363.5
+ },
+ "room_settings_access": {
+  "build_p99_ms": 56.7,
+  "build_worst_ms": 62.8,
+  "frames": 55.5,
+  "missed_build_frames": 8,
+  "requests_total": 7,
+  "ui_thread_cpu_ms": 490,
+  "wall_ms": 3670.5
+ },
+ "room_settings_emotes": {
+  "build_p99_ms": 155.6,
+  "build_worst_ms": 155.6,
+  "frames": 55.5,
+  "missed_build_frames": 12,
+  "requests_total": 7,
+  "ui_thread_cpu_ms": 570,
+  "wall_ms": 3876.0
+ },
+ "room_settings_invite": {
+  "build_p99_ms": 198.0,
+  "build_worst_ms": 198.0,
+  "frames": 54.0,
+  "missed_build_frames": 11,
+  "requests_total": 8,
+  "ui_thread_cpu_ms": 660,
+  "wall_ms": 3795.0
+ },
+ "room_settings_permissions": {
+  "build_p99_ms": 170.3,
+  "build_worst_ms": 170.3,
+  "frames": 55.5,
+  "missed_build_frames": 10,
+  "requests_total": 7,
+  "ui_thread_cpu_ms": 550,
+  "wall_ms": 3978.0
+ },
+ "space_switch_x10": {
+  "build_p99_ms": 80.9,
+  "build_worst_ms": 332.6,
+  "frames": 499.5,
+  "missed_build_frames": 72.0,
+  "requests_total": 63.0,
+  "ui_thread_cpu_ms": 4875.0,
+  "wall_ms": 33597.0
+ },
+ "space_view_scroll": {
+  "build_p99_ms": 120.8,
+  "build_worst_ms": 172.2,
+  "frames": 153.0,
+  "missed_build_frames": 15,
+  "requests_total": 9,
+  "ui_thread_cpu_ms": 660,
+  "wall_ms": 4374.0
+ },
+ "startup_to_chat_list": {
+  "build_p99_ms": 15.0,
+  "build_worst_ms": 25.0,
+  "frames": 5,
+  "missed_build_frames": 6,
+  "ui_thread_cpu_ms": 250,
+  "wall_ms": 759.0
+ },
+ "sticker_picker_scroll": {
+  "build_p99_ms": 376.7,
+  "build_worst_ms": 771.1,
+  "frames": 124.5,
+  "missed_build_frames": 14,
+  "requests_total": 8,
+  "ui_thread_cpu_ms": 620,
+  "wall_ms": 4248.0
+ },
+ "sticker_tab_open": {
+  "build_p99_ms": 138.9,
+  "build_worst_ms": 138.9,
+  "frames": 16.5,
+  "missed_build_frames": 11,
+  "requests_total": 78.0,
+  "ui_thread_cpu_ms": 530,
+  "wall_ms": 1260.0
+ },
+ "stickers_room_emotes_editor": {
+  "build_p99_ms": 228.7,
+  "build_worst_ms": 834.3,
+  "frames": 148.5,
+  "missed_build_frames": 25.5,
+  "requests_total": 82.5,
+  "ui_thread_cpu_ms": 2010.0,
+  "wall_ms": 9222.0
+ },
+ "theme_dark_switch": {
+  "build_p99_ms": 40.5,
+  "build_worst_ms": 50.5,
+  "frames": 66.0,
+  "missed_build_frames": 12,
+  "requests_total": 8,
+  "ui_thread_cpu_ms": 750.0,
+  "wall_ms": 4495.5
+ }
+}

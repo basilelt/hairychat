@@ -455,6 +455,67 @@
         "placeholders": {}
     },
     "chat": "Chat",
+    "transcribe": "Transcribe",
+    "transcribing": "Transcribing…",
+    "transcriptionWaiting": "Waiting…",
+    "transcript": "Transcript",
+    "transcribedOnDevice": "Transcribed on device",
+    "transcriptNoSpeech": "No speech detected",
+    "transcriptionFailed": "Could not transcribe this voice message",
+    "transcriptionAudioFailed": "This audio format cannot be transcribed on this device",
+    "transcribeAgain": "Transcribe again",
+    "showTranscript": "Show transcript",
+    "hideTranscript": "Hide transcript",
+    "transcriptionSettings": "Voice message transcription",
+    "transcriptionSettingsDescription": "Voice messages are turned into text on your device. Audio and transcripts are never sent anywhere and are not shared with the room.",
+    "transcriptionModel": "Model",
+    "transcriptionModelFast": "Fast",
+    "transcriptionModelAccurate": "Accurate",
+    "transcriptionModelBest": "Best (slow on phones)",
+    "transcriptionLanguageSetting": "Spoken language",
+    "transcriptionLanguageAuto": "Detect automatically",
+    "transcriptionWifiOnly": "Download models on Wi-Fi only",
+    "transcriptionAuto": "Transcribe incoming voice messages automatically",
+    "transcriptionAutoDescription": "Off by default. Skipped while the battery is low.",
+    "transcriptionDownloadModel": "Download model",
+    "transcriptionDownloadTitle": "Download transcription model?",
+    "transcriptionDownloadBody": "Transcription runs on your device and needs a one-time download of {size}. The model is stored in the app and can be deleted in the settings.",
+    "@transcriptionDownloadBody": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionDownloadAndTranscribe": "Download and transcribe",
+    "transcriptionDownloading": "Downloading… {percent}%",
+    "@transcriptionDownloading": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "transcriptionModelInstalled": "Downloaded ({size})",
+    "@transcriptionModelInstalled": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionModelNotInstalled": "Not downloaded ({size})",
+    "@transcriptionModelNotInstalled": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionDeleteModel": "Delete model",
+    "transcriptionWifiRequired": "Connect to Wi-Fi, or turn off Wi-Fi only in the transcription settings.",
+    "transcriptionDownloadFailed": "Download failed. It can be resumed.",
+    "transcriptionUnsupported": "Transcription is not available on this device.",
     "@chat": {
         "type": "String",
         "placeholders": {}
@@ -1354,6 +1415,21 @@
     },
     "oopsSomethingWentWrong": "Oops, something went wrong…",
     "@oopsSomethingWentWrong": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "pushGatewayNotSet": "Push gateway not set",
+    "@pushGatewayNotSet": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "pushGatewayNotSetBody": "Tap to enter the URL of your push gateway. Without it, push notifications cannot be delivered with Google services.",
+    "@pushGatewayNotSetBody": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "pushGatewayUrl": "Push gateway URL",
+    "@pushGatewayUrl": {
         "type": "String",
         "placeholders": {}
     },

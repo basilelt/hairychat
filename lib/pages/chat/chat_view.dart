@@ -12,6 +12,7 @@ import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/chat_app_bar_list_tile.dart';
 import 'package:fluffychat/pages/chat/chat_app_bar_title.dart';
 import 'package:fluffychat/pages/chat/chat_event_list.dart';
+import 'package:fluffychat/pages/chat/events/transcript_section.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
 import 'package:fluffychat/utils/account_config.dart';
@@ -185,6 +186,22 @@ class ChatView extends StatelessWidget {
                                   const Icon(Icons.download_outlined),
                                   const SizedBox(width: 12),
                                   Text(L10n.of(context).downloadFile),
+                                ],
+                              ),
+                            ),
+                          if (controller.selectedEvents.single.isTranscribable)
+                            PopupMenuItem(
+                              onTap: () => startTranscription(
+                                context,
+                                controller.selectedEvents.single,
+                              ),
+                              value: null,
+                              child: Row(
+                                mainAxisSize: .min,
+                                children: [
+                                  const Icon(Icons.subtitles_outlined),
+                                  const SizedBox(width: 12),
+                                  Text(L10n.of(context).transcribe),
                                 ],
                               ),
                             ),

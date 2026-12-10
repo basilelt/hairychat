@@ -29,7 +29,7 @@ enum AppSettings<T> {
   unifiedPushEndpoint<String>('chat.fluffy.unifiedpush.endpoint', ''),
   pushNotificationsGatewayUrl<String>(
     'pushNotificationsGatewayUrl',
-    'https://push.fluffychat.im/_matrix/push/v1/notify',
+    String.fromEnvironment('HAIRY_PUSH_GATEWAY'),
   ),
   pushNotificationsPusherFormat<String>(
     'pushNotificationsPusherFormat',
@@ -53,6 +53,10 @@ enum AppSettings<T> {
     false,
   ),
   displayChatDetailsColumn('chat.fluffy.display_chat_details_column', false),
+  transcriptionModel<String>('chat.hairy.transcription_model', 'fast'),
+  transcriptionLanguage<String>('chat.hairy.transcription_language', 'auto'),
+  transcriptionWifiOnly<bool>('chat.hairy.transcription_wifi_only', true),
+  transcriptionAuto<bool>('chat.hairy.transcription_auto', false),
   // AppConfig-mirrored settings
   applicationName<String>('chat.fluffy.application_name', 'HairyChat'),
   defaultHomeserver<String>('chat.fluffy.default_homeserver', 'matrix.org'),

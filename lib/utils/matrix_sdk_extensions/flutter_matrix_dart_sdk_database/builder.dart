@@ -106,8 +106,15 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   final openDatabaseOptions = OpenDatabaseOptions(
     version: 1,
     // most important : apply encryption when opening the DB
-    onConfigure: (db) =>
-        helper?.applyPragmaKey(db, ensureIncrementalAutoVacuum: true),
+    onConfigure: (db) async {
+      await helper?.applyPragmaKey(db, ensureIncrementalAutoVacuum: true);
+      // The push handler and notification actions can open the database
+      // while the app holds it. Wait instead of failing with "database is locked".
+      await db.execute('PRAGMA busy_timeout = 5000');
+      if (PlatformInfos.isAndroid) {
+        await db.rawQuery('PRAGMA journal_mode = WAL');
+      }
+    },
   );
 
   late final Database database;
@@ -139,7 +146,7 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   );
 }
 
-Future<String> _getDatabaseDirectory() async {
+Future<String> getDatabaseDirectory() async {
   if (PlatformInfos.isIOS) {
     final containerPath = await PathProviderFoundation().getContainerPath(
       appGroupIdentifier: 'group.io.github.basilelt.hairychat',
@@ -157,7 +164,7 @@ Future<String> _getDatabaseDirectory() async {
 }
 
 Future<String> _getDatabasePath(String clientName) async {
-  final databaseDirectory = await _getDatabaseDirectory();
+  final databaseDirectory = await getDatabaseDirectory();
 
   return join(databaseDirectory, '$clientName.sqlite');
 }

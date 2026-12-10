@@ -23,6 +23,7 @@ import 'html_message.dart';
 import 'image_bubble.dart';
 import 'map_bubble.dart';
 import 'message_download_content.dart';
+import 'transcript_section.dart';
 
 class MessageContent extends StatelessWidget {
   final Event event;
@@ -106,11 +107,23 @@ class MessageContent extends StatelessWidget {
                 PlatformInfos.isMacOS ||
                 PlatformInfos.isWeb ||
                 PlatformInfos.isLinux) {
-              return AudioPlayerWidget(
-                event,
-                color: textColor,
-                linkColor: linkColor,
-                fontSize: fontSize,
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AudioPlayerWidget(
+                    event,
+                    color: textColor,
+                    linkColor: linkColor,
+                    fontSize: fontSize,
+                  ),
+                  if (event.isTranscribable)
+                    TranscriptSection(
+                      event,
+                      color: textColor,
+                      fontSize: fontSize,
+                    ),
+                ],
               );
             }
             return MessageDownloadContent(
