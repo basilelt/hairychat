@@ -117,7 +117,7 @@ jobs:
       - name: Integration tests
         shell: bash
         timeout-minutes: 20
-        run: flutter test integration_test/macos_test.dart -d macos --dart-define=HOMESERVER=localhost:8008 --dart-define=USER1_NAME=alice --dart-define=USER1_PW=AliceInWonderland 2>&1 | tee integration.log
+        run: flutter test integration_test/macos_test.dart -d macos --dart-define=HOMESERVER=127.0.0.1:8008 --dart-define=USER1_NAME=alice --dart-define=USER1_PW=AliceInWonderland 2>&1 | tee integration.log
       - name: Collect screenshots
         if: always()
         run: |
