@@ -98,7 +98,6 @@ extension on FluffyChatTester {
     );
     final sw = Stopwatch()..start();
     await tap(find.byTooltip('Emojis'));
-    await shot('debug_after_emoji');
     await tap(
       find.descendant(of: find.byType(TabBar), matching: find.text('Stickers')),
     );
@@ -108,7 +107,6 @@ extension on FluffyChatTester {
       'catalog=${HairyStickerService.of(c).catalog.packs.length} '
       'mxc=${find.byType(MxcImage).evaluate().length}',
     );
-    await shot('debug_after_tabs');
     await waitForCondition(
       'first tile',
       () => find
@@ -152,7 +150,19 @@ extension on FluffyChatTester {
       await putState(token, stickerRoomId, type, 'newpack', {});
     }
 
-    await type(pickerSearch, 'CATS 005');
+    final searchCode =
+        ((c
+                        .getRoomById(RoomId(stickerRoomId))!
+                        .getState('m.room.image_pack', 'cats')!
+                        .content['images']
+                    as Map)
+                .keys
+                .cast<String>()
+                .where((k) => k.startsWith('cats_'))
+                .toList()
+              ..sort())
+            .last;
+    await type(pickerSearch, searchCode.toUpperCase().replaceAll('_', ' '));
     await tester.pump(const Duration(seconds: 2));
     expect(pickerTiles.evaluate().isNotEmpty, true);
     await shot('picker_search_light');
@@ -160,7 +170,6 @@ extension on FluffyChatTester {
     final before = group.lastEvent?.eventId;
     await tap(pickerTiles);
     await tester.pump(const Duration(seconds: 3));
-    await shot('debug_after_send');
     await waitForCondition(
       'sticker sent',
       () =>
@@ -208,9 +217,43 @@ extension on FluffyChatTester {
     final theme = ThemeController.of(
       tester.element(find.byType(Scaffold).first),
     );
-    await theme.setThemeMode(ThemeMode.dark);
-    await tester.pump(const Duration(seconds: 1));
     await type(pickerSearch, '');
+    await tester.pump(const Duration(seconds: 2));
+    await tap(find.byKey(const ValueKey('sticker_tab_recent')));
+    final emojiTab = find.descendant(
+      of: find.byType(TabBar),
+      matching: find.text('Custom emoji'),
+    );
+    await tap(emojiTab);
+    await tester.pump(const Duration(seconds: 2));
+    await tap(pickerTiles);
+    final input = tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .controller
+        .text;
+    final inputText = find
+        .byType(EditableText)
+        .evaluate()
+        .map((e) => (e.widget as EditableText).controller.text)
+        .join('|');
+    expect(inputText, contains(':'), reason: 'custom emoji typed: $input');
+    debugPrint('[FLOW] custom emoji inserted: $inputText');
+
+    final code =
+        stickerRoom.getState('m.room.image_pack', 'emoji')!.content['images']!
+            as Map;
+    final emojiCode = code.keys.first as String;
+    await c.getRoomById(RoomId(groupId))!.sendTextEvent(':$emojiCode:');
+    await waitForCondition('emoticon rendered', () {
+      final last = c.getRoomById(RoomId(groupId))!.lastEvent;
+      return (last?.content['formatted_body'] as String?)?.contains(
+            'data-mx-emoticon',
+          ) ??
+          false;
+    });
+    debugPrint('[FLOW] :shortcode: rendered as emoticon');
+
+    await theme.setThemeMode(ThemeMode.dark);
     await tester.pump(const Duration(seconds: 2));
     await shot('picker_dark');
 
@@ -221,8 +264,70 @@ extension on FluffyChatTester {
     );
     await tester.pump(const Duration(seconds: 4));
     await shot('manager_dark');
+    final catCodes =
+        ((packContent(stickerRoom, 'cats')!['images'] as Map).keys
+            .cast<String>()
+            .where((k) => k.startsWith('cats_'))
+            .toList()
+          ..sort());
+    final inlineName = 'aaa_${DateTime.now().millisecondsSinceEpoch}';
+    await tap(find.text(catCodes[0]));
+    await tester.pump(const Duration(milliseconds: 500));
+    await type(find.byType(EditableText).last, inlineName);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await waitForCondition('inline rename', () {
+      final m = stickerRoom.getState('m.room.image_pack', 'cats')?.content;
+      return (m?['images'] as Map?)?.containsKey(inlineName) ?? false;
+    });
+    await waitForCondition(
+      'inline rename shown',
+      () => find.byKey(ValueKey('tile_$inlineName')).evaluate().isNotEmpty,
+    );
+    debugPrint('[FLOW] manager inline rename ok');
+
+    for (var round = 0; round < 2; round++) {
+      final victims = round == 0
+          ? [catCodes[1], catCodes[2]]
+          : [catCodes[3], inlineName];
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump(const Duration(milliseconds: 500));
+      if (!tester
+          .state<StickerManagerController>(find.byType(StickerManager))
+          .selectMode) {
+        await tap(find.byKey(const ValueKey('sticker_select_mode')));
+      }
+      for (final v in victims) {
+        await tap(find.byKey(ValueKey('tile_$v')));
+      }
+      await tap(find.byKey(const ValueKey('sticker_delete_selected')));
+      await tester.pump(const Duration(seconds: 1));
+      await tap(find.text('Delete').last);
+      await waitForCondition('multi delete $round', () {
+        final m =
+            stickerRoom.getState('m.room.image_pack', 'cats')?.content['images']
+                as Map?;
+        final l =
+            stickerRoom
+                    .getState('im.ponies.room_emotes', 'cats')
+                    ?.content['images']
+                as Map?;
+        return victims.every(
+          (v) => !(m?.containsKey(v) ?? true) && !(l?.containsKey(v) ?? true),
+        );
+      });
+      await waitForCondition(
+        'grid updated $round',
+        () => victims.every(
+          (v) => find.byKey(ValueKey('tile_$v')).evaluate().isEmpty,
+        ),
+      );
+    }
+    debugPrint('[FLOW] multi-select delete ok twice, grid in sync');
+    await tap(find.byKey(const ValueKey('sticker_select_mode')));
+    await shot('manager_dark');
+
     await theme.setThemeMode(ThemeMode.light);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 3));
     await shot('manager_light');
 
     final png = base64Decode(

@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/l10n/l10n.dart';
@@ -25,12 +24,9 @@ import 'package:matrix/matrix.dart';
 
 typedef PickedFile = ({Uint8List bytes, String name});
 
-/// Test seam: replaces the native file dialog.
 Future<List<PickedFile>> Function(BuildContext context, bool allowVideo)?
 hairyFilePickerOverride;
 
-/// Chooses the editor: the pack manager for rooms (or the first editable
-/// sticker room from the server config), the legacy editor for the user pack.
 class StickerManagerEntry extends StatelessWidget {
   final String? roomId;
   const StickerManagerEntry({required this.roomId, super.key});
@@ -88,7 +84,7 @@ class StickerManagerController extends State<StickerManager> {
     _syncSub = client.onSync.stream.listen((_) {
       _local.removeWhere(
         (k, v) =>
-            jsonEncode(packContent(room, k) ?? {}) == jsonEncode(v) ||
+            canonicalEncode(packContent(room, k) ?? {}) == canonicalEncode(v) ||
             (v.isEmpty && packContent(room, k) == null),
       );
       if (_localOrder != null && listEquals(_localOrder, readPackOrder(room))) {
@@ -228,15 +224,25 @@ class StickerManagerController extends State<StickerManager> {
     final key = currentKey;
     if (key == null || selected.isEmpty) return;
     final codes = {...selected};
-    final ok = await deleteStickers(context, room, key, codes);
-    if (ok) setState(selected.clear);
+    final applied = await deleteStickers(context, room, key, codes);
+    if (applied != null && mounted) {
+      setState(() {
+        _local.addAll(applied);
+        selected.clear();
+      });
+    }
   }
 
   Future<void> moveSelected() async {
     final key = currentKey;
     if (key == null || selected.isEmpty) return;
-    final ok = await moveStickers(context, room, key, {...selected});
-    if (ok) setState(selected.clear);
+    final applied = await moveStickers(context, room, key, {...selected});
+    if (applied != null && mounted) {
+      setState(() {
+        _local.addAll(applied);
+        selected.clear();
+      });
+    }
   }
 
   Future<void> newPack() async {

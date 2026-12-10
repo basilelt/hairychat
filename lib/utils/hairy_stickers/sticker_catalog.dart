@@ -166,11 +166,16 @@ StickerPackView? buildPackView(Room room, String stateKey) {
   );
 }
 
-StickerCatalog buildCatalog(Iterable<Room> rooms, {bool useOrder = true}) {
+StickerCatalog buildCatalog(
+  Iterable<Room> rooms, {
+  bool useOrder = true,
+  bool Function(String roomId, String stateKey)? isOptedOut,
+}) {
   final packs = <StickerPackView>[];
   for (final room in rooms) {
     final views = <StickerPackView>[];
     for (final key in packStateKeys(room)) {
+      if (isOptedOut?.call(room.id, key) ?? false) continue;
       final v = buildPackView(room, key);
       if (v != null) views.add(v);
     }

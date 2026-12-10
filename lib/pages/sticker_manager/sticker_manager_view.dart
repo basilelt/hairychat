@@ -295,9 +295,10 @@ class _Header extends StatelessWidget {
               onSelectionChanged: (v) => c.setUsage(v.first),
             ),
           ],
-          if (HairyServerConfigProvider.of(
-            c.client,
-          ).config.stickerRooms.contains(c.room.id))
+          if (hairyPackOrderWrites &&
+              HairyServerConfigProvider.of(
+                c.client,
+              ).config.stickerRooms.contains(c.room.id))
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [

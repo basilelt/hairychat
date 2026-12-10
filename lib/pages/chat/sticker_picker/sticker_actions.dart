@@ -28,8 +28,6 @@ String hairyErrorText(L10n l10n, Object e, {String name = ''}) {
   return e.toString();
 }
 
-/// Runs [action] behind a loading dialog and shows a localized message on
-/// failure. Returns true on success.
 Future<bool> runPackWrite(
   BuildContext context,
   Future<void> Function() action,
@@ -97,7 +95,9 @@ Future<void> renameSticker(
   );
 }
 
-Future<bool> deleteStickers(
+typedef AppliedPacks = Map<String, Map<String, Object?>>;
+
+Future<AppliedPacks?> deleteStickers(
   BuildContext context,
   Room room,
   String stateKey,
@@ -111,18 +111,18 @@ Future<bool> deleteStickers(
     cancelLabel: l10n.cancel,
     isDestructive: true,
   );
-  if (ok != OkCancelResult.ok || !context.mounted) return false;
+  if (ok != OkCancelResult.ok || !context.mounted) return null;
   final content = _content(room, stateKey);
-  if (content == null) return false;
-  return runPackWrite(
+  if (content == null) return null;
+  final next = removeImagesFromContent(content, codes);
+  final done = await runPackWrite(
     context,
-    () => StickerWriter(
-      room,
-    ).writePack(stateKey, removeImagesFromContent(content, codes)),
+    () => StickerWriter(room).writePack(stateKey, next),
   );
+  return done ? {stateKey: next} : null;
 }
 
-Future<bool> moveStickers(
+Future<AppliedPacks?> moveStickers(
   BuildContext context,
   Room room,
   String fromKey,
@@ -135,7 +135,7 @@ Future<bool> moveStickers(
     final view = buildPackView(room, key);
     if (view != null) targets.add(MapEntry(key, view.name));
   }
-  if (targets.isEmpty) return false;
+  if (targets.isEmpty) return null;
   final target = await showModalBottomSheet<String>(
     context: context,
     builder: (context) => SafeArea(
@@ -153,10 +153,10 @@ Future<bool> moveStickers(
       ),
     ),
   );
-  if (target == null || !context.mounted) return false;
+  if (target == null || !context.mounted) return null;
   final from = _content(room, fromKey);
   final to = _content(room, target);
-  if (from == null || to == null) return false;
+  if (from == null || to == null) return null;
   final fromImages = (from['images'] as Map).cast<String, Object?>();
   var newTo = to;
   final taken = ((to['images'] as Map?)?.keys ?? const [])
@@ -170,10 +170,10 @@ Future<bool> moveStickers(
     newTo = addImageToContent(newTo, newCode, image.cast<String, Object?>());
   }
   final newFrom = removeImagesFromContent(from, codes);
-  ensurePackFits(newTo);
-  return runPackWrite(context, () async {
+  final done = await runPackWrite(context, () async {
     final w = StickerWriter(room);
     await w.writePack(target, newTo);
     await w.writePack(fromKey, newFrom);
   });
+  return done ? {target: newTo, fromKey: newFrom} : null;
 }

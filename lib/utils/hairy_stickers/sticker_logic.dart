@@ -193,6 +193,8 @@ Map<String, Object?>? computeEmoteRooms({
   return result;
 }
 
+String canonicalEncode(Object? v) => jsonEncode(_canon(v));
+
 Object? _canon(Object? v) {
   if (v is Map) {
     final keys = v.keys.map((k) => k.toString()).toList()..sort();

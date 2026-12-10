@@ -27,8 +27,6 @@ class UploadRejectedException implements Exception {
   String toString() => reason;
 }
 
-/// Writes MSC2545 packs as the stable `m.room.image_pack` event and mirrors
-/// identical content to `im.ponies.room_emotes`.
 class StickerWriter {
   final Room room;
   const StickerWriter(this.room);

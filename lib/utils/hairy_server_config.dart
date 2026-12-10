@@ -11,12 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const hairyWellKnownKey = 'io.github.basilelt.hairychat';
 
-/// Debug/test override for the URL the config is fetched from.
 const _configUrlOverride = String.fromEnvironment('HAIRY_CONFIG_URL');
 
-/// Non-spec extensions (custom well-known key, pack order event, opt-out data).
-/// Reading is inert if the server publishes nothing. Writing a custom pack
-/// order is off until approved.
 const hairyPackOrderWrites = bool.fromEnvironment('HAIRY_PACK_ORDER');
 
 class HairyServerConfig {
@@ -66,14 +62,11 @@ class HairyServerConfig {
       Object.hash(Object.hashAll(stickerRooms), pushGatewayUrl, mediaImportUrl);
 }
 
-/// Per-account config loaded from the homeserver's well-known. `loaded` stays
-/// false until a cached or fetched value exists, so consumers never act on a
-/// failed fetch.
 class HairyServerConfigProvider extends ChangeNotifier {
   final Client client;
   HairyServerConfig _config = const HairyServerConfig();
   bool _loaded = false;
-  bool _fetching = false;
+  Future<void>? _inflight;
 
   HairyServerConfigProvider(this.client);
 
@@ -126,9 +119,26 @@ class HairyServerConfigProvider extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    final running = _inflight;
+    if (running != null) return running;
+    final future = _fetch();
+    _inflight = future;
+    try {
+      await future;
+    } finally {
+      _inflight = null;
+    }
+  }
+
+  void reset() {
+    _loaded = false;
+    _config = const HairyServerConfig();
+    notifyListeners();
+  }
+
+  Future<void> _fetch() async {
     final url = _url;
-    if (url == null || _fetching) return;
-    _fetching = true;
+    if (url == null) return;
     try {
       final response = await http.get(url).timeout(const Duration(seconds: 10));
       if (response.statusCode == 404) {
@@ -145,8 +155,6 @@ class HairyServerConfigProvider extends ChangeNotifier {
       await prefs.setString(_cacheKey, jsonEncode(_config.toJson()));
     } catch (e) {
       Logs().w('[Hairy] cannot fetch server config: $e');
-    } finally {
-      _fetching = false;
     }
   }
 

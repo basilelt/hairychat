@@ -28,20 +28,19 @@ class HairyStickerService extends ChangeNotifier {
 
   static void attach(Client client) {
     final service = of(client);
-    if (client.isLogged()) {
-      service._start();
-    } else {
-      late StreamSubscription sub;
-      sub = client.onLoginStateChanged.stream.listen((state) {
-        if (state == LoginState.loggedIn) {
-          sub.cancel();
-          service._start();
-        }
-      });
-    }
+    if (client.isLogged()) service._start();
+    if (service._loginSub != null) return;
+    service._loginSub = client.onLoginStateChanged.stream.listen((state) {
+      if (state == LoginState.loggedIn) {
+        service._start();
+      } else if (state == LoginState.loggedOut) {
+        service._stop();
+      }
+    });
   }
 
   StreamSubscription? _syncSub;
+  StreamSubscription? _loginSub;
   Timer? _reconcileTimer;
   bool _started = false;
   int revision = 0;
@@ -71,8 +70,26 @@ class HairyStickerService extends ChangeNotifier {
     _scheduleReconcile();
   }
 
+  void _stop() {
+    if (!_started) return;
+    _started = false;
+    _syncSub?.cancel();
+    _syncSub = null;
+    _reconcileTimer?.cancel();
+    configProvider.removeListener(_onConfig);
+    configProvider.reset();
+    _recents = [];
+    _recentsLoaded = false;
+    _legacyCache.clear();
+    _lastWritten.clear();
+    _catalog = const StickerCatalog([]);
+    revision++;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
+    _loginSub?.cancel();
     _syncSub?.cancel();
     _reconcileTimer?.cancel();
     configProvider.removeListener(_onConfig);
@@ -132,7 +149,11 @@ class HairyStickerService extends ChangeNotifier {
   }
 
   void rebuild() {
-    _catalog = buildCatalog(stickerRooms, useOrder: true);
+    _catalog = buildCatalog(
+      stickerRooms,
+      useOrder: true,
+      isOptedOut: isOptedOut,
+    );
     revision++;
     notifyListeners();
   }
@@ -192,8 +213,6 @@ class HairyStickerService extends ChangeNotifier {
     return packs;
   }
 
-  /// Packs usable in [room]: configured sticker rooms first (in pack order),
-  /// then any other packs the SDK exposes (user pack, other enabled rooms).
   List<StickerPackView> packsFor(Room room, ImagePackUsage usage) => [
     ..._catalog.forUsage(usage),
     ...legacyPacks(room, usage),
