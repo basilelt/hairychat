@@ -1,0 +1,5 @@
+engine/
+fastText/
+build-*/
+out/
+.local-work

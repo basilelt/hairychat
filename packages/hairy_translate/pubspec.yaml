@@ -1,0 +1,21 @@
+name: hairy_translate
+description: On-device translation engine (Bergamot) with model management for HairyChat.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ">=3.11.1 <4.0.0"
+
+dependencies:
+  code_assets: ^1.0.0
+  crypto: ^3.0.6
+  ffi: ^2.1.0
+  hooks: ^1.0.0
+  html: ^0.15.7
+  http: ^1.6.0
+  path: ^1.9.0
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

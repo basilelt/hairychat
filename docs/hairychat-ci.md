@@ -3,7 +3,7 @@
 Workflows (all on GitHub-hosted runners; upstream workflow files are untouched and disabled on the fork):
 
 - `hairy-sync-upstream.yml`: every 6h and on demand, merges `krille-chan/fluffychat` `main` into `main` with a merge commit. On conflict it pushes nothing and opens or updates a single issue "Upstream sync conflict"; the issue is closed by the next clean sync. After each sync it disables any newly added non-`hairy-` workflow.
-- `hairy-ci.yml`: format, analyze, unit tests and a debug Android build on pull requests and non-main branches.
+- `hairy-ci.yml`: format, analyze, unit tests and debug builds for Android (x64), Linux, macOS and iOS on pull requests and non-main branches. Every app build compiles the on-device translation engine (`packages/hairy_translate/native`, Mozilla's Bergamot) from source through a build hook, which adds roughly 10 to 20 minutes per target architecture; unit tests skip it with `packages/hairy_translate/.skip-native`.
 - `hairy-release.yml`: on a `v*` tag (or manual dispatch) builds Android, iOS, macOS and Linux and publishes a public GitHub release. Tags containing `-` are prereleases. Dispatch with the `tag` input empty only builds artifacts.
 - The SideStore source is kept on the `sidestore` branch, updated for stable (non-prerelease) tags only.
 

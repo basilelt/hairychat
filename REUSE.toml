@@ -97,6 +97,24 @@ SPDX-FileCopyrightText = "2026-Present Contributors to HairyChat"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
+path = [
+    "packages/hairy_translate/**",
+    "lib/translation/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present HairyChat contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Build scripts, C interface and patches adapted from translate-engine
+[[annotations]]
+path = [
+    "packages/hairy_translate/native/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 the translate-engine contributors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
 path = ["third_party/media_kit_video/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2021-Present Hitesh Kumar Saini"

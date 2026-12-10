@@ -15,6 +15,8 @@ import 'package:fluffychat/pages/chat/chat_event_list.dart';
 import 'package:fluffychat/pages/chat/events/transcript_section.dart';
 import 'package:fluffychat/pages/chat/pinned_events.dart';
 import 'package:fluffychat/pages/chat/reply_display.dart';
+import 'package:fluffychat/translation/translation_actions.dart';
+import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/utils/account_config.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
@@ -162,6 +164,29 @@ class ChatView extends StatelessWidget {
                           }
                         },
                         itemBuilder: (context) => [
+                          if (TranslationManager.platformSupported &&
+                              TranslationManager.canTranslate(
+                                controller.selectedEvents.single,
+                              ))
+                            PopupMenuItem(
+                              onTap: () {
+                                final event = controller.selectedEvents.single;
+                                controller.clearSelectedEvents();
+                                translateEventFromMenu(
+                                  controller.context,
+                                  event,
+                                );
+                              },
+                              value: null,
+                              child: Row(
+                                mainAxisSize: .min,
+                                children: [
+                                  const Icon(Icons.translate_outlined),
+                                  const SizedBox(width: 12),
+                                  Text(L10n.of(context).translate),
+                                ],
+                              ),
+                            ),
                           if (controller.canPinSelectedEvents)
                             PopupMenuItem(
                               onTap: controller.pinEvent,
