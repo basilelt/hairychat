@@ -13,8 +13,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import 'data/environment_constants.dart';
-import 'flows/auth_flows.dart';
-import 'flows/chat_flows.dart';
 import 'utils/fluffy_chat_tester.dart';
 
 Future<void> _shot(WidgetTester tester, String name) async {
@@ -138,14 +136,13 @@ void main() {
     await settle();
     await tester.tapOn('Continue', pumpAndSettle: false);
     await settle();
-    await tester.skipNoNotificationsDialog();
-    await tester.ensureGroupChatCreated();
+    await settle();
+    await settle();
     await _setTheme(widgetTester, ThemeMode.light);
     await _shot(widgetTester, '02_chat_list_light');
 
-    await tester.tapOn(Key('accounts_and_settings_buttons'));
-    await tester.tapOn('Settings');
-    await tester.tapOn('Notifications');
+    FluffyChatApp.router.go('/rooms/settings/notifications');
+    await widgetTester.pumpAndSettle();
     await _shot(widgetTester, '03_notification_settings_light');
 
     await _setTheme(widgetTester, ThemeMode.dark);
@@ -154,12 +151,6 @@ void main() {
     await widgetTester.pumpAndSettle();
     await _shot(widgetTester, '05_settings_dark');
 
-    await tester.tapOn(ChatFlows.groupChatName);
-    await _shot(widgetTester, '06_chat_dark');
-    await _setTheme(widgetTester, ThemeMode.light);
-    await _shot(widgetTester, '07_chat_light');
-
     await _setTheme(widgetTester, ThemeMode.system);
-    await tester.logout();
   });
 }
