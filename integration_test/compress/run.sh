@@ -14,10 +14,11 @@ PORT="${PORT:-18509}"
 export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 
 mkdir -p "$SHOTS_DIR" "$OUT_DIR"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$(mktemp -d)}"
 dbus-run-session -- bash -c '
-  echo -n test | gnome-keyring-daemon --unlock --components=secrets --foreground >/dev/null 2>&1 &
+  echo -n test | ${KEYRING_CMD:-gnome-keyring-daemon} --unlock --components=secrets --foreground >/dev/null 2>&1 &
   sleep 3
-  xvfb-run -a -s "-screen 0 1280x900x24" flutter test integration_test/compress/compress_test.dart -d linux \
+  xvfb-run -a -s "-screen 0 1280x900x24" flutter test ${TEST:-integration_test/compress/compress_test.dart} -d linux \
     --dart-define=HOMESERVER=localhost:'"$PORT"' \
     --dart-define=ASSETS_DIR='"$ASSETS_DIR"' \
     --dart-define=OUT_DIR='"$OUT_DIR"' \

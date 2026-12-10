@@ -51,7 +51,12 @@ extension on FluffyChatTester {
     );
   }
 
-  Future<Event> waitForSent(Room room, String prefix, String msgtype) async {
+  Future<Event> waitForSent(
+    Room room,
+    String prefix,
+    String msgtype,
+    DateTime since,
+  ) async {
     final timeline = await room.getTimeline();
     Event? found;
     await waitForCondition('sent $prefix', () {
@@ -60,6 +65,7 @@ extension on FluffyChatTester {
             (e) =>
                 e.type == EventTypes.Message &&
                 e.status.isSynced &&
+                e.originServerTs.isAfter(since) &&
                 e.content['msgtype'] == msgtype &&
                 '${e.content['filename'] ?? e.content['body']}'.startsWith(
                   prefix,
@@ -109,9 +115,9 @@ extension on FluffyChatTester {
       await tap(find.byKey(const ValueKey('send_fit_checkbox')));
     }
     await shot('send_dialog_${prefix}_$themeName');
-    final started = DateTime.now();
+    final started = DateTime.now().subtract(const Duration(seconds: 2));
     await tap(find.text('Send'));
-    final event = await waitForSent(room, prefix, msgtype);
+    final event = await waitForSent(room, prefix, msgtype, started);
     final seconds = DateTime.now().difference(started).inSeconds;
     final file = await event.downloadAndDecryptAttachment();
     final saved =
@@ -152,7 +158,7 @@ extension on FluffyChatTester {
     await shot('settings_target_dialog_$themeName');
     await tester.enterText(find.byType(TextField).last, '10');
     await tester.pump(const Duration(milliseconds: 300));
-    await tap(find.text('OK'));
+    await tap(find.text('Ok'));
     expect(AppSettings.fitTargetMb.value, 10.0);
 
     final path = '/rooms/$roomId';
