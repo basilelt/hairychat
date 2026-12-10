@@ -2862,5 +2862,86 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "translate": "Translate",
+    "showOriginalMessage": "Show original",
+    "showTranslation": "Show translation",
+    "translatedOnDevice": "translated on device · {source} → {target}",
+    "@translatedOnDevice": {
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translating": "Translating…",
+    "translation": "Translation",
+    "autoTranslateMessages": "Auto-translate incoming messages",
+    "autoTranslateMessagesDescription": "Messages in other languages are translated on this device. Nothing is sent to the chat or the server.",
+    "translateInto": "Translate into",
+    "translationAppLanguage": "App language",
+    "translationLanguages": "Languages and models",
+    "translationDescription": "Translations run entirely on this device. Language models are downloaded once from Mozilla's servers; message text never leaves the device.",
+    "translationWifiOnly": "Download models on Wi-Fi only",
+    "translationFrom": "From {language}",
+    "@translationFrom": {
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationInto": "Into {language}",
+    "@translationInto": {
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationDownloadTitle": "Download translation models",
+    "translationDownloadQuestion": "Download {size} to translate from {source} to {target}?",
+    "@translationDownloadQuestion": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            },
+            "source": {
+                "type": "String"
+            },
+            "target": {
+                "type": "String"
+            }
+        }
+    },
+    "translationAlreadyInLanguage": "This message is already in {language}.",
+    "@translationAlreadyInLanguage": {
+        "placeholders": {
+            "language": {
+                "type": "String"
+            }
+        }
+    },
+    "translationUndetected": "The language of this message could not be detected.",
+    "translationUnsupported": "There is no on-device model for this language.",
+    "translationFailed": "Translation failed.",
+    "translationNotAvailable": "On-device translation is not available on this platform.",
+    "translationStorageUsed": "{size} used",
+    "@translationStorageUsed": {
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "translationDeleteAll": "Delete all translation models",
+    "translationNotOnWifi": "You are not on Wi-Fi. Download anyway?",
+    "translationDownloadAnyway": "Download anyway",
+    "translationNoModels": "No language models installed yet.",
+    "translationCatalogError": "Could not load the list of available languages.",
+    "translationInstalled": "Installed languages",
+    "translationAvailable": "Available languages"
 }

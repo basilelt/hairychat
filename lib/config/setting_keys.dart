@@ -89,7 +89,10 @@ enum AppSettings<T> {
   knownErrorHashes<List<String>>('chat.fluffy.known_crash_hashes', []),
   checkForUpdates<bool>('chat.fluffy.check_for_updates', true),
   lastUpdateCheckDate<String>('chat.fluffy.last_update_check_date', ''),
-  fallbackLiveKitInstance<String>('chat.fluffy.fallback_live_kit_instance', '');
+  fallbackLiveKitInstance<String>('chat.fluffy.fallback_live_kit_instance', ''),
+  translationTarget<String>('chat.fluffy.translation_target', ''),
+  translationWifiOnly<bool>('chat.fluffy.translation_wifi_only', true),
+  translationRoomPrefs<String>('chat.fluffy.translation_rooms', '{}');
 
   final String key;
   final T _defaultValue;

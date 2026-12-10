@@ -43,7 +43,7 @@ class InstalledModel {
     required this.hasSplitVocab,
   });
 
-  final Direction direction;
+  final ModelDirection direction;
   final String version;
   final int size;
   final String directory;
@@ -57,11 +57,11 @@ class ModelStore {
   final http.Client? _client;
 
   Directory get _models => Directory(p.join(root.path, 'models'));
-  Directory _dirFor(Direction d) => Directory(p.join(_models.path, d.key));
+  Directory _dirFor(ModelDirection d) => Directory(p.join(_models.path, d.key));
   Directory get _lidDir => Directory(p.join(root.path, 'lid'));
   File get catalogFile => File(p.join(root.path, 'catalog.json'));
 
-  Future<InstalledModel?> installed(Direction d) async {
+  Future<InstalledModel?> installed(ModelDirection d) async {
     final dir = _dirFor(d);
     final meta = File(p.join(dir.path, 'meta.json'));
     if (!await meta.exists()) return null;
@@ -97,14 +97,14 @@ class ModelStore {
       final parts = name.split('-');
       if (name.endsWith('.partial') || parts.length < 2) continue;
       final m = await installed(
-        Direction(parts.first, parts.sublist(1).join('-')),
+        ModelDirection(parts.first, parts.sublist(1).join('-')),
       );
       if (m != null) result.add(m);
     }
     return result;
   }
 
-  Future<void> delete(Direction d) async {
+  Future<void> delete(ModelDirection d) async {
     for (final dir in [_dirFor(d), Directory('${_dirFor(d).path}.partial')]) {
       if (await dir.exists()) await dir.delete(recursive: true);
     }

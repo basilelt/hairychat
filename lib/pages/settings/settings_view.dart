@@ -6,6 +6,7 @@
 import 'package:async/async.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -226,6 +227,15 @@ class SettingsView extends StatelessWidget {
                   ? theme.colorScheme.surfaceContainerHigh
                   : null,
             ),
+            if (TranslationManager.platformSupported)
+              ListTile(
+                leading: const Icon(Icons.translate_outlined),
+                title: Text(L10n.of(context).translation),
+                onTap: () => context.go('/rooms/settings/translation'),
+                tileColor: activeRoute.startsWith('/rooms/settings/translation')
+                    ? theme.colorScheme.surfaceContainerHigh
+                    : null,
+              ),
             ListTile(
               leading: const Icon(Icons.shield_outlined),
               title: Text(L10n.of(context).security),

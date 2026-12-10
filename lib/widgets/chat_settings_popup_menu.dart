@@ -6,6 +6,8 @@
 import 'dart:async';
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/translation/translation_actions.dart';
+import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +16,7 @@ import 'package:matrix/matrix.dart';
 
 import 'matrix.dart';
 
-enum ChatPopupMenuActions { details, encryption, leave, search }
+enum ChatPopupMenuActions { details, encryption, leave, search, translation }
 
 class ChatSettingsPopupMenu extends StatefulWidget {
   final Room room;
@@ -85,6 +87,9 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
               case ChatPopupMenuActions.encryption:
                 context.go('/rooms/${widget.room.id}/encryption');
                 break;
+              case ChatPopupMenuActions.translation:
+                showRoomTranslationSheet(context, widget.room);
+                break;
             }
           },
           itemBuilder: (BuildContext context) => [
@@ -118,6 +123,19 @@ class ChatSettingsPopupMenuState extends State<ChatSettingsPopupMenu> {
                     const Icon(Icons.lock_outlined),
                     const SizedBox(width: 12),
                     Text(L10n.of(context).encryption),
+                  ],
+                ),
+              ),
+            if (TranslationManager.platformSupported &&
+                (widget.room.membership == Membership.join ||
+                    widget.room.membership == Membership.leave))
+              PopupMenuItem<ChatPopupMenuActions>(
+                value: ChatPopupMenuActions.translation,
+                child: Row(
+                  children: [
+                    const Icon(Icons.translate_outlined),
+                    const SizedBox(width: 12),
+                    Text(L10n.of(context).translation),
                   ],
                 ),
               ),

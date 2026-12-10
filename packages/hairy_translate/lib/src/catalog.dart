@@ -39,8 +39,8 @@ class ModelFile {
   );
 }
 
-class Direction {
-  const Direction(this.from, this.to);
+class ModelDirection {
+  const ModelDirection(this.from, this.to);
   final String from;
   final String to;
 
@@ -48,7 +48,7 @@ class Direction {
 
   @override
   bool operator ==(Object other) =>
-      other is Direction && other.from == from && other.to == to;
+      other is ModelDirection && other.from == from && other.to == to;
 
   @override
   int get hashCode => Object.hash(from, to);
@@ -64,7 +64,7 @@ class ModelPackage {
     required this.files,
   });
 
-  final Direction direction;
+  final ModelDirection direction;
   final String version;
   final List<ModelFile> files;
 
@@ -80,7 +80,7 @@ class ModelPackage {
   };
 
   factory ModelPackage.fromJson(Map<String, Object?> j) => ModelPackage(
-    direction: Direction(j['from'] as String, j['to'] as String),
+    direction: ModelDirection(j['from'] as String, j['to'] as String),
     version: j['version'] as String,
     files: [
       for (final f in j['files'] as List)
@@ -109,7 +109,7 @@ int compareModelVersions(String a, String b) {
 class ModelCatalog {
   ModelCatalog(this.packages, {this.lid});
 
-  final Map<Direction, ModelPackage> packages;
+  final Map<ModelDirection, ModelPackage> packages;
   final ModelFile? lid;
 
   factory ModelCatalog.parse(String modelsJson, {String? lidJson}) {
@@ -132,7 +132,7 @@ class ModelCatalog {
       if ((r['filter_expression'] as String? ?? '').isNotEmpty) continue;
       groups.putIfAbsent('$from-$to|$version', () => {})[type] = r;
     }
-    final best = <Direction, ModelPackage>{};
+    final best = <ModelDirection, ModelPackage>{};
     for (final entry in groups.entries) {
       final byType = entry.value;
       final complete =
@@ -143,7 +143,7 @@ class ModelCatalog {
                   byType.containsKey('trgvocab')));
       if (!complete) continue;
       final sample = byType['model']!;
-      final direction = Direction(
+      final direction = ModelDirection(
         sample['fromLang'] as String,
         sample['toLang'] as String,
       );
@@ -190,16 +190,16 @@ class ModelCatalog {
     for (final d in packages.keys) ...[d.from, d.to],
   };
 
-  ModelPackage? package(Direction d) => packages[d];
+  ModelPackage? package(ModelDirection d) => packages[d];
 
-  List<Direction> chainFor(String from, String to) {
+  List<ModelDirection> chainFor(String from, String to) {
     if (from == to) return const [];
     if (from == 'en' || to == 'en') {
-      final d = Direction(from, to);
+      final d = ModelDirection(from, to);
       return packages.containsKey(d) ? [d] : const [];
     }
-    final a = Direction(from, 'en');
-    final b = Direction('en', to);
+    final a = ModelDirection(from, 'en');
+    final b = ModelDirection('en', to);
     return packages.containsKey(a) && packages.containsKey(b)
         ? [a, b]
         : const [];
@@ -225,7 +225,7 @@ class ModelCatalog {
 
   static ModelCatalog fromSnapshot(String snapshot) {
     final j = jsonDecode(snapshot) as Map<String, Object?>;
-    final packages = <Direction, ModelPackage>{};
+    final packages = <ModelDirection, ModelPackage>{};
     for (final p in j['packages'] as List) {
       final pkg = ModelPackage.fromJson(Map<String, Object?>.from(p as Map));
       packages[pkg.direction] = pkg;

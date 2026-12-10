@@ -3,8 +3,10 @@ import 'package:html/parser.dart' as html_parser;
 
 const _marker = 'data-hc';
 
+// The analyzer rejects \p{Extended_Pictographic}, which the VM supports.
 final _atomic = RegExp(
-  r'https?://[^\s<>"]+|www\.[^\s<>"]+|[@#!+][A-Za-z0-9._=\-/+]+:[A-Za-z0-9.\-]+(?::\d+)?|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|`[^`\n]+`|(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:[\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]|\p{Extended_Pictographic}|\p{Regional_Indicator})*|[0-9][0-9:.,/%-]*[0-9%]',
+  // ignore: valid_regexps
+  r'https?://[^\s<>"]+|www\.[^\s<>"]+|[@#!+][A-Za-z0-9._=/+-]+:[A-Za-z0-9.-]+(?::\d+)?|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|`[^`\n]+`|(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:[\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]|\p{Extended_Pictographic}|\p{Regional_Indicator})*|[0-9][0-9:.,/%-]*[0-9%]',
   unicode: true,
 );
 

@@ -29,7 +29,7 @@ class TranslationResult {
   final String? html;
   final String? source;
   final String? target;
-  final List<Direction> missing;
+  final List<ModelDirection> missing;
 
   bool get translated => outcome == TranslationOutcome.translated;
 }
@@ -82,7 +82,7 @@ class TranslationService {
   final _queue = Queue<_Queued>();
   var _running = false;
   Timer? _idle;
-  final _cache = LinkedHashMap<String, TranslationResult>();
+  final _cache = <String, TranslationResult>{};
   final _engineModels = <String, EngineModel>{};
 
   Future<TranslationEngine?> _ensureEngine() {
@@ -143,12 +143,12 @@ class TranslationService {
     };
   }
 
-  Future<List<Direction>> missingFor(String from, String to) async {
+  Future<List<ModelDirection>> missingFor(String from, String to) async {
     if (from == to) return const [];
     final needed = from == 'en' || to == 'en'
-        ? [Direction(from, to)]
-        : [Direction(from, 'en'), Direction('en', to)];
-    final missing = <Direction>[];
+        ? [ModelDirection(from, to)]
+        : [ModelDirection(from, 'en'), ModelDirection('en', to)];
+    final missing = <ModelDirection>[];
     for (final d in needed) {
       if (await store.installed(d) == null) missing.add(d);
     }
@@ -313,8 +313,8 @@ class TranslationService {
     }
     final chain = <EngineModel>[];
     final directions = from == 'en' || target == 'en'
-        ? [Direction(from, target)]
-        : [Direction(from, 'en'), Direction('en', target)];
+        ? [ModelDirection(from, target)]
+        : [ModelDirection(from, 'en'), ModelDirection('en', target)];
     for (final d in directions) {
       final installed = (await store.installed(d))!;
       chain.add(
@@ -356,8 +356,10 @@ class CleanedText {
   final int letters;
 }
 
+// The analyzer rejects \p{Extended_Pictographic}, which the VM supports.
 final _noise = RegExp(
-  r'https?://\S+|www\.\S+|[@#!+][A-Za-z0-9._=\-/+]+:[A-Za-z0-9.\-]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|`[^`]*`|\p{Extended_Pictographic}|&[a-z]+;',
+  // ignore: valid_regexps
+  r'https?://\S+|www\.\S+|[@#!+][A-Za-z0-9._=/+-]+:[A-Za-z0-9.-]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|`[^`]*`|\p{Extended_Pictographic}|&[a-z]+;',
   unicode: true,
 );
 

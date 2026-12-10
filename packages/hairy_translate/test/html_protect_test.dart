@@ -57,7 +57,10 @@ void main() {
     });
 
     test('nothing to translate for emoji, urls and numbers only', () {
-      expect(prepareHtml('😂 https://example.com 12:30').isTranslatable, isFalse);
+      expect(
+        prepareHtml('😂 https://example.com 12:30').isTranslatable,
+        isFalse,
+      );
     });
 
     test('protects code blocks as a whole', () {
@@ -79,7 +82,12 @@ void main() {
       ];
       for (final s in samples) {
         final restored = roundTrip(s);
-        expect(restored, contains(RegExp(r'https://matrix\.to|example\.com|var x|x &lt; y|mxc://a/b')));
+        expect(
+          restored,
+          contains(
+            RegExp(r'https://matrix\.to|example\.com|var x|x &lt; y|mxc://a/b'),
+          ),
+        );
         for (final tag in ['<code', '<img', '<pre']) {
           expect(
             RegExp(tag).allMatches(restored).length,
