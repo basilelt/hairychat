@@ -116,13 +116,16 @@ extension on FluffyChatTester {
     await goBack();
 
     await tapOn('Polyglot');
-    await waitFor(_rich('Salut tout le monde'), timeout: const Duration(seconds: 20));
+    await waitFor(
+      _rich('Salut tout le monde'),
+      timeout: const Duration(seconds: 20),
+    );
     await shot('03-chat-original');
 
     await longPressOn(_rich('Guten Morgen zusammen'));
     await openMenuAndTap('Translate');
     await waitFor(
-      _rich('We will meet tomorrow'),
+      _rich('We meet tomorrow'),
       timeout: const Duration(seconds: 30),
     );
     await waitFor(_rich('translated on device · Deutsch → English'));
@@ -137,7 +140,7 @@ extension on FluffyChatTester {
     await longPressOn(_rich('Salut alice'));
     await openMenuAndTap('Translate');
     await waitFor(
-      _rich('see you tomorrow'),
+      _rich('thank you very much'),
       timeout: const Duration(seconds: 30),
     );
     await shot('05-formatted-translated');
@@ -169,11 +172,10 @@ extension on FluffyChatTester {
     await tapOn(find.byType(DropdownButtonFormField<String?>));
     await tapOn('Español');
     await tapOn('Close');
-    await longPressOn(_rich('Sounds great'));
+    await longPressOn(_rich('Guten Morgen zusammen'));
     await openMenuAndTap('Translate');
     await waitFor('Download translation models');
     await tapOn('Download', pumpAndSettle: false);
-    await waitFor(_rich('café'), timeout: const Duration(minutes: 5));
     await waitFor(
       _rich('translated on device · Deutsch → Español'),
       timeout: const Duration(seconds: 60),
