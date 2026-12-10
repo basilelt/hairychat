@@ -163,7 +163,7 @@ jobs:
         # Xcode intermittently crashes while resolving Swift packages (NSMutableArray insertObjects); a retry succeeds
         run: |
           for i in 1 2 3; do
-            flutter build ios --release --no-codesign --build-name "$BUILD_NAME" && exit 0
+            flutter build ios --release --no-codesign --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER" && exit 0
             echo "iOS build attempt $i failed, retrying"
           done
           exit 1
@@ -211,7 +211,7 @@ jobs:
             macos/Runner.xcodeproj/project.pbxproj
           /usr/libexec/PlistBuddy -c "Delete :keychain-access-groups" macos/Runner/Release.entitlements
       - run: flutter pub get
-      - run: flutter build macos --release --build-name "$BUILD_NAME"
+      - run: flutter build macos --release --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER"
       - name: Zip app
         run: |
           set -euo pipefail
@@ -305,6 +305,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.meta.outputs.tag }}
       VERSION: ${{ needs.meta.outputs.version }}
+      BUILD_NAME: ${{ needs.meta.outputs.build_name }}
+      BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -315,7 +317,6 @@ jobs:
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/HairyChat-$VERSION.ipa"
           size=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"HairyChat-$VERSION.ipa\") | .size")
           date=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .published_at)
-          build=$(sed -n 's/^version: *[^+]*+\(.*\)/\1/p' pubspec.yaml | head -n1)
           min_os=$(grep -m1 -o 'IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*' ios/Runner.xcodeproj/project.pbxproj | awk '{print $3}')
 
           work=$RUNNER_TEMP/sidestore
@@ -330,8 +331,8 @@ jobs:
             --existing "$work/source.json" \
             --out "$work/source.json" \
             --repo "$GITHUB_REPOSITORY" \
-            --version "$VERSION" \
-            --build "$build" \
+            --version "$BUILD_NAME" \
+            --build "$BUILD_NUMBER" \
             --date "$date" \
             --url "$url" \
             --size "$size" \
