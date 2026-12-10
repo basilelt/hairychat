@@ -135,12 +135,13 @@ void main() {
     final scrollable = find.byType(Scrollable).first;
     for (var i = 0; i < 20; i++) {
       await widgetTester.fling(scrollable, const Offset(0, 500), 1200);
-      await tester.pumpFor(const Duration(milliseconds: 1500));
+      await tester.pumpFor(const Duration(seconds: 5));
       final n = videos.evaluate().length;
       if (n > maxVideos) maxVideos = n;
       expect(n, lessThanOrEqualTo(2), reason: 'slot caps');
     }
     debugPrint('[AUTOPLAY] max concurrent VideoPlayer widgets: $maxVideos');
+    if (hasVideo) expect(maxVideos, inInclusiveRange(1, 2));
     await tester.shot('perf-room');
 
     await widgetTester.binding.setSurfaceSize(const Size(1280, 1600));
