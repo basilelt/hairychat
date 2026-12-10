@@ -6,7 +6,7 @@ SPDX-FileCopyrightText: 2026-Present Contributors to HairyChat
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
-<img src="assets/logo/img/banner.png">
+<img src="assets/logo/img/logo.png" width="160">
 
 # HairyChat
 
