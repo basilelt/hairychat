@@ -116,7 +116,7 @@ extension on FluffyChatTester {
     await goBack();
 
     await tapOn('Polyglot');
-    await waitFor('Salut tout le monde', timeout: const Duration(seconds: 20));
+    await waitFor(_rich('Salut tout le monde'), timeout: const Duration(seconds: 20));
     await shot('03-chat-original');
 
     await longPressOn(_rich('Guten Morgen zusammen'));
