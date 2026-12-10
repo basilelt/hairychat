@@ -28,7 +28,6 @@ class PresenceBuilder extends StatefulWidget {
 class _PresenceBuilderState extends State<PresenceBuilder> {
   CachedPresence? _presence;
   StreamSubscription<CachedPresence>? _sub;
-  Timer? _fetchTimer;
 
   void _updatePresence(CachedPresence? presence) {
     if (!mounted) return;
@@ -43,15 +42,7 @@ class _PresenceBuilderState extends State<PresenceBuilder> {
     final client = widget.client ?? Matrix.of(context).client;
     final userId = widget.userId;
     if (userId != null) {
-      client
-          .fetchCurrentPresence(UserId(userId), fetchOnlyFromCached: true)
-          .then((cached) {
-            _updatePresence(cached);
-            if (cached.lastActiveTimestamp != null || !mounted) return;
-            _fetchTimer = Timer(const Duration(milliseconds: 400), () {
-              client.fetchCurrentPresence(UserId(userId)).then(_updatePresence);
-            });
-          });
+      client.fetchCurrentPresence(UserId(userId)).then(_updatePresence);
       _sub = client.onPresenceChanged.stream
           .where((presence) => presence.userid == userId)
           .listen(_updatePresence);
@@ -60,7 +51,6 @@ class _PresenceBuilderState extends State<PresenceBuilder> {
 
   @override
   void dispose() {
-    _fetchTimer?.cancel();
     _sub?.cancel();
     super.dispose();
   }
