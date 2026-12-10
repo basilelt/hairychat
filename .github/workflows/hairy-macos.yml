@@ -78,7 +78,12 @@ jobs:
           sleep 20
           mkdir -p dist
           screencapture -x dist/launch-screen.png || true
-          kill -0 "$pid" || { cat launch.log; exit 1; }
+          if ! kill -0 "$pid" 2>/dev/null; then
+            cat launch.log
+            sleep 5
+            for f in ~/Library/Logs/DiagnosticReports/HairyChat*; do echo "== $f"; head -c 12000 "$f"; done
+            exit 1
+          fi
           kill "$pid"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -127,6 +132,10 @@ jobs:
             integration.log
           retention-days: 7
           if-no-files-found: warn
+      - name: Crash reports
+        if: failure()
+        run: |
+          for f in ~/Library/Logs/DiagnosticReports/HairyChat*; do echo "== $f"; head -c 12000 "$f"; done
       - name: Synapse log
         if: failure()
         run: tail -n 100 "$RUNNER_TEMP/synapse/synapse.log" || true
