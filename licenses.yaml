@@ -26,6 +26,7 @@ permittedLicenses:
 packageLicenseOverride:
   dependency_validator: Apache-2.0
   flutter_gen: MIT
+  hairy_whisper: AGPL-3.0
   hive: Apache-2.0
   hive_flutter: Apache-2.0
   latlong2: Apache-2.0
