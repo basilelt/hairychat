@@ -347,7 +347,14 @@ class TranslationService {
     final out = await engine.translate(chain, [
       prepared.engineHtml,
     ], html: true);
-    final html = restoreHtml(out.single, prepared.fragments);
+    var body = out.single;
+    if (prepared.spans.isNotEmpty) {
+      final spanTexts = await engine.translate(chain, [
+        for (final s in prepared.spans) s.text,
+      ]);
+      body = refineSpans(body, prepared.spans, spanTexts);
+    }
+    final html = restoreHtml(body, prepared.fragments);
     return TranslationResult(
       TranslationOutcome.translated,
       html: html,

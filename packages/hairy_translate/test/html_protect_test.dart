@@ -7,6 +7,7 @@ String roundTrip(String html) {
 }
 
 void main() {
+  refineTests();
   group('prepareHtml', () {
     test('protects mention pills, links shown as URLs and inline code', () {
       final prepared = prepareHtml(
@@ -25,7 +26,7 @@ void main() {
         'Regarde <a href="https://example.com/x">ce lien</a> ici',
       );
       expect(prepared.fragments, isEmpty);
-      expect(prepared.engineHtml, contains('<a href="https://example.com/x">'));
+      expect(prepared.engineHtml, contains('href="https://example.com/x"'));
     });
 
     test('drops the reply fallback', () {
@@ -114,6 +115,48 @@ void main() {
 
     test('plain text is escaped and keeps its line breaks', () {
       expect(plainToHtml('a < b\nc & d'), 'a &lt; b<br>c &amp; d');
+    });
+  });
+}
+
+void refineTests() {
+  group('refineSpans', () {
+    test('moves a drifted tag onto the separately translated span', () {
+      final prepared = prepareHtml(
+        'Salut <a href="https://example.com/g">ce guide</a>, '
+        '<strong>merci beaucoup</strong>',
+      );
+      expect(prepared.spans.map((s) => s.text), ['ce guide', 'merci beaucoup']);
+      final out = refineSpans(
+        'Hi <a href="https://example.com/g" data-hs="0">at this guide</a>, '
+        '<strong data-hs="1">thank you very</strong> much',
+        prepared.spans,
+        ['this guide', 'thank you very much'],
+      );
+      expect(
+        out,
+        'Hi at <a href="https://example.com/g">this guide</a>, '
+        '<strong>thank you very much</strong>',
+      );
+    });
+
+    test('keeps the engine placement when the span translation is absent', () {
+      final prepared = prepareHtml('Un <em>exemple</em> simple');
+      const engine = 'An <em data-hs="0">example</em> simple';
+      expect(
+        refineSpans(engine, prepared.spans, ['completely different']),
+        engine,
+      );
+    });
+
+    test('restores a link the engine dropped', () {
+      final prepared = prepareHtml(
+        'Lis <a href="https://e.com/x">ce guide</a>',
+      );
+      expect(
+        refineSpans('Read this guide', prepared.spans, ['this guide']),
+        'Read <a href="https://e.com/x">this guide</a>',
+      );
     });
   });
 }

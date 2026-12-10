@@ -137,7 +137,7 @@ extension on FluffyChatTester {
     await tapOn('Show translation');
     await waitFor(_rich('translated on device · Deutsch → English'));
 
-    await longPressOn(_rich('Salut alice'));
+    await longPressOn(_rich('Salut alice').last);
     await openMenuAndTap('Translate');
     await waitFor(
       _rich('thank you very much'),
