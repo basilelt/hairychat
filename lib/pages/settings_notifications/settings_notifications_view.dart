@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/settings_notifications/macos_desktop_settings.dart';
 import 'package:fluffychat/pages/settings_notifications/push_rule_extensions.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
@@ -136,7 +137,9 @@ class SettingsNotificationsView extends StatelessWidget {
                       Divider(color: theme.dividerColor),
                     ],
 
-                  if (pushService?.firebaseEnabled != true)
+                  if (PlatformInfos.isMacOS) const MacosDesktopSettings(),
+                  if (pushService?.firebaseEnabled != true &&
+                      !PlatformInfos.isMacOS)
                     ListTile(
                       title: Text(L10n.of(context).buildDoesNotSupportFirebase),
                       leading: Icon(

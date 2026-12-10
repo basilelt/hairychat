@@ -10,6 +10,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
+import 'package:fluffychat/utils/macos_desktop.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
@@ -300,16 +301,17 @@ class MatrixState extends State<Matrix> {
         );
       });
     }
-    onReceipts[name] ??= c.onSync.stream.listen(
-      (syncUpdate) => cancelNotificationsOnSync(
+    onReceipts[name] ??= c.onSync.stream.listen((syncUpdate) {
+      MacosDesktop.updateBadge(widget.clients);
+      cancelNotificationsOnSync(
         syncUpdate,
         c.clientName,
         c.userID!,
         // ignore: use_build_context_synchronously
         L10n.of(context),
         flutterLocalNotificationsPlugin,
-      ),
-    );
+      );
+    });
   }
 
   void _cancelSubs(String name) {
@@ -362,18 +364,24 @@ class MatrixState extends State<Matrix> {
             defaultActionName: FluffyChatNotificationActions.open.name,
           ),
           windows: ClientManager.windowsNotificationSettings,
-          macOS: const DarwinInitializationSettings(),
+          macOS: PlatformInfos.isMacOS
+              ? macosNotificationSettings(L10n.of(context))
+              : const DarwinInitializationSettings(),
           iOS: const DarwinInitializationSettings(),
           android: const AndroidInitializationSettings('notifications_icon'),
         ),
-        onDidReceiveNotificationResponse: (response) => notificationTap(
-          response,
-          clients: widget.clients,
-          router: FluffyChatApp.router,
-          l10n: null,
-        ),
+        onDidReceiveNotificationResponse: (response) {
+          if (PlatformInfos.isMacOS) MacosDesktop.showWindow();
+          notificationTap(
+            response,
+            clients: widget.clients,
+            router: FluffyChatApp.router,
+            l10n: null,
+          );
+        },
       );
     }
+    MacosDesktop.init();
 
     for (final c in widget.clients) {
       _registerSubs(c.clientName);

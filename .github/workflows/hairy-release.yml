@@ -218,10 +218,14 @@ jobs:
           mkdir -p dist
           app=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n1)
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/HairyChat-$VERSION-macos.zip"
+          codesign --verify --deep --strict "$app"
+          hdiutil create -volname HairyChat -srcfolder "$app" -ov -format UDZO "dist/HairyChat-$VERSION-macos.dmg"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.dmg
           if-no-files-found: error
 
   linux:
@@ -275,7 +279,7 @@ jobs:
 
           - Android: install the APK matching your device (arm64-v8a for most phones) or the universal one. Push uses UnifiedPush; FCM only if this build bundled it.
           - iOS: sideload the .ipa with SideStore (source in the repository README). The sideload IPA has the share and notification extensions removed. Free Apple ID limits apply: 7 day re-sign, 3 active apps, no push notifications.
-          - macOS: unsigned. After unzipping run xattr -dr com.apple.quarantine on the .app.
+          - macOS: ad-hoc signed, not notarized (Apple Silicon and Intel). Open the .dmg or unzip, drag HairyChat.app to Applications, then run xattr -dr com.apple.quarantine /Applications/HairyChat.app. Messages only arrive while the app is running; closing the window keeps it syncing in the background (Settings, Notifications).
           - Linux: extract the tarball and run the bundled executable.
           NOTES
       - name: Create release

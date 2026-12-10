@@ -1,0 +1,76 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:fluffychat/widgets/theme_builder.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+
+import 'flows/auth_flows.dart';
+import 'flows/chat_flows.dart';
+import 'utils/fluffy_chat_tester.dart';
+
+Future<void> _shot(WidgetTester tester, String name) async {
+  await tester.pumpAndSettle();
+  final renderView = tester.binding.renderViews.first;
+  final layer = renderView.debugLayer! as OffsetLayer;
+  final pixelRatio = tester.view.devicePixelRatio;
+  final image = await tester.runAsync(
+    () => layer.toImage(Offset.zero & renderView.size, pixelRatio: pixelRatio),
+  );
+  final bytes = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.png),
+  );
+  final dir = Directory('${(await getTemporaryDirectory()).path}/screenshots')
+    ..createSync(recursive: true);
+  File('${dir.path}/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  debugPrint('[SCREENSHOT] ${dir.path}/$name.png');
+}
+
+Future<void> _setTheme(WidgetTester tester, ThemeMode mode) async {
+  await Provider.of<ThemeController>(
+    tester.element(find.byType(MaterialApp).first),
+    listen: false,
+  ).setThemeMode(mode);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('macOS desktop screens', (widgetTester) async {
+    widgetTester.view.physicalSize = const Size(2400, 1500);
+    widgetTester.view.devicePixelRatio = 2;
+    addTearDown(widgetTester.view.reset);
+
+    final tester = await widgetTester.startFluffyChatTest();
+    await tester.waitFor('Sign in');
+    await _shot(widgetTester, '01_intro_light');
+
+    await tester.ensureLoggedIn();
+    await tester.ensureGroupChatCreated();
+    await _setTheme(widgetTester, ThemeMode.light);
+    await _shot(widgetTester, '02_chat_list_light');
+
+    await tester.tapOn(Key('accounts_and_settings_buttons'));
+    await tester.tapOn('Settings');
+    await tester.tapOn('Notifications');
+    await _shot(widgetTester, '03_notification_settings_light');
+
+    await _setTheme(widgetTester, ThemeMode.dark);
+    await _shot(widgetTester, '04_notification_settings_dark');
+    await tester.goBack();
+    await _shot(widgetTester, '05_settings_dark');
+
+    await tester.tapOn(ChatFlows.groupChatName);
+    await _shot(widgetTester, '06_chat_dark');
+    await _setTheme(widgetTester, ThemeMode.light);
+    await _shot(widgetTester, '07_chat_light');
+
+    await _setTheme(widgetTester, ThemeMode.system);
+    await tester.logout();
+  });
+}
