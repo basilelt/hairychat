@@ -137,10 +137,10 @@ extension on FluffyChatTester {
     await tapOn('Show translation');
     await waitFor(_rich('translated on device · Deutsch → English'));
 
-    final formatted = _rich('Salut alice').last;
+    final formatted = _rich('Salut alice').first;
     final box = tester.getRect(formatted);
     final link = tester.getCenter(
-      find.text('ce guide', findRichText: true).last,
+      find.text('ce guide', findRichText: true).first,
     );
     final points = {
       'center': box.center,
