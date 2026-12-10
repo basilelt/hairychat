@@ -9,6 +9,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/gif_picker/gif_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
+import 'package:fluffychat/utils/media_autoplay.dart';
 import 'package:fluffychat/utils/media_fit/fit_math.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
@@ -61,6 +62,14 @@ class SettingsChatView extends StatelessWidget {
                   title: L10n.of(context).autoplayImages,
                   setting: AppSettings.autoplayImages,
                 ),
+              _AutoplayModeTile(
+                title: L10n.of(context).autoplayGifs,
+                setting: AppSettings.autoplayGifs,
+              ),
+              _AutoplayModeTile(
+                title: L10n.of(context).autoplayVideos,
+                setting: AppSettings.autoplayVideos,
+              ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).sendOnEnter,
                 setting: AppSettings.sendOnEnter,
@@ -218,6 +227,45 @@ class SettingsChatView extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _AutoplayModeTile extends StatefulWidget {
+  final String title;
+  final AppSettings<String> setting;
+
+  const _AutoplayModeTile({required this.title, required this.setting});
+
+  @override
+  State<_AutoplayModeTile> createState() => _AutoplayModeTileState();
+}
+
+class _AutoplayModeTileState extends State<_AutoplayModeTile> {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final labels = {
+      AutoplayMode.always: l10n.autoplayAlways,
+      AutoplayMode.wifi: l10n.autoplayWifiOnly,
+      AutoplayMode.never: l10n.autoplayNever,
+    };
+    return ListTile(
+      key: ValueKey('settings_${widget.setting.name}'),
+      title: Text(widget.title),
+      trailing: DropdownButton<AutoplayMode>(
+        value: AutoplayMode.parse(widget.setting.value),
+        underline: const SizedBox.shrink(),
+        items: [
+          for (final entry in labels.entries)
+            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+        ],
+        onChanged: (mode) async {
+          if (mode == null) return;
+          await widget.setting.setItem(mode.name);
+          setState(() {});
+        },
       ),
     );
   }

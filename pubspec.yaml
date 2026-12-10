@@ -72,7 +72,8 @@ dependencies:
   material_ui: 1.12.0
   matrix: ^19.0.0
   media_kit_libs_linux: ^1.2.1
-  media_kit_libs_windows_audio: ^1.0.9
+  media_kit_libs_windows_video: ^1.0.11
+  media_kit_video: ^2.0.1
   mime: ^2.1.0
   native_imaging: ^2.0.0
   ogg_caf_converter: ^0.4.1
@@ -103,6 +104,7 @@ dependencies:
   url_launcher: ^6.3.3
   uuid: ^4.6.0
   video_player: ^2.14.1
+  video_player_media_kit: ^2.0.0
   wakelock_plus: ^1.8.0
 
 dev_dependencies:
