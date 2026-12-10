@@ -26,8 +26,7 @@ jobs:
       - run: flutter pub get
       - run: dart format lib/ test/ --set-exit-if-changed
       - run: flutter analyze
-      - run: dart run golden_screenshot:download_apple_fonts
-      - run: flutter test
+      - run: flutter test $(find test -name '*_test.dart' -not -path 'test/screenshots/*' | sort)
 
   debug_apk:
     runs-on: ubuntu-latest

@@ -3,9 +3,11 @@ package chat.fluffy.fluffychat
 import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.embedding.engine.dart.DartExecutor.DartEntrypoint
 
 import android.content.Context
+import com.ryanheise.audioservice.AudioServicePlugin
 
 class MainActivity : FlutterFragmentActivity() {
 
@@ -33,6 +35,8 @@ class MainActivity : FlutterFragmentActivity() {
         fun provideEngine(context: Context): FlutterEngine {
             val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)
             engine = eng
+            // audio_service rejects any engine that is not the one cached under its id.
+            FlutterEngineCache.getInstance().put(AudioServicePlugin.getFlutterEngineId(), eng)
             return eng
         }
 

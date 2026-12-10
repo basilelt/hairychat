@@ -363,11 +363,12 @@ class BackgroundPush {
         return;
       }
     }
-    await setupPusher(
-      client: client,
-      gatewayUrl: AppSettings.pushNotificationsGatewayUrl.value,
-      token: _fcmToken,
-    );
+    final gatewayUrl = AppSettings.pushNotificationsGatewayUrl.value;
+    if (gatewayUrl.isEmpty) {
+      Logs().w('[Push] No push gateway configured, FCM pusher not set up');
+      return;
+    }
+    await setupPusher(client: client, gatewayUrl: gatewayUrl, token: _fcmToken);
   }
 
   Future<void> _newUpEndpoint(PushEndpoint newPushEndpoint, String i) async {

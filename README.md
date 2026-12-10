@@ -29,4 +29,4 @@ See the upstream [FluffyChat repository](https://github.com/krille-chan/fluffych
 
 ## Credits and license
 
-HairyChat is based on FluffyChat by Christian Kußowski and contributors. Like FluffyChat it is licensed under the [GNU AGPL-3.0](LICENSE). The HairyChat logo is original artwork and does not reuse FluffyChat's mascot.
+HairyChat is based on FluffyChat by Christian Kußowski and contributors. Like FluffyChat it is licensed under the [GNU AGPL-3.0](LICENSE). The HairyChat logo is adapted from the FluffyChat logo by Fabiyamada ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): the ears were removed and fur was added.
