@@ -182,35 +182,34 @@ class MessageContent extends StatelessWidget {
             final bigEmotes =
                 !event.isRichMessage && bigEmojis.contains(event.body);
 
+            Widget buildHtml(String html) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: HtmlMessage(
+                html: html,
+                textColor: textColor,
+                room: event.room,
+                fontSize: AppConfig.messageFontSize * (bigEmotes ? 5 : 1),
+                linkStyle: TextStyle(
+                  color: linkColor,
+                  fontSize: AppConfig.messageFontSize,
+                  decoration: TextDecoration.underline,
+                  decorationColor: linkColor,
+                ),
+                onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
+                eventId: event.eventId,
+                checkboxCheckedEvents: event.aggregatedEvents(
+                  timeline,
+                  EventCheckboxRoomExtension.relationshipType,
+                ),
+              ),
+            );
+
             return TranslatableContent(
               event: event,
               original: html,
               textColor: textColor,
               fontSize: AppConfig.messageFontSize,
-              builder: (html) => Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: HtmlMessage(
-                  html: html,
-                  textColor: textColor,
-                  room: event.room,
-                  fontSize: AppConfig.messageFontSize * (bigEmotes ? 5 : 1),
-                  linkStyle: TextStyle(
-                    color: linkColor,
-                    fontSize: AppConfig.messageFontSize,
-                    decoration: TextDecoration.underline,
-                    decorationColor: linkColor,
-                  ),
-                  onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
-                  eventId: event.eventId,
-                  checkboxCheckedEvents: event.aggregatedEvents(
-                    timeline,
-                    EventCheckboxRoomExtension.relationshipType,
-                  ),
-                ),
-              ),
+              builder: buildHtml,
             );
         }
       case PollEventContent.startType:

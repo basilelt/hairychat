@@ -115,7 +115,11 @@ class TranslationService {
     });
   }
 
-  Future<DetectedLanguage?> detect(String text, {double minimum = 0.6}) async {
+  Future<DetectedLanguage?> detect(
+    String text, {
+    bool manual = false,
+    Set<String> known = const {},
+  }) async {
     final cleaned = cleanForDetection(text);
     if (cleaned.letters < 4) return null;
     final engine = await _ensureEngine();
@@ -123,10 +127,24 @@ class TranslationService {
     final guesses = await engine.detect(cleaned.text, k: 3);
     if (guesses.isEmpty) return null;
     final top = guesses.first;
-    final threshold = cleaned.letters < 25 ? minimum + 0.15 : minimum;
+    final code = modelLanguageFromIdentifier(top.code)!;
+    final short = cleaned.letters < 25;
+    final isKnown = known.contains(code);
+    final threshold = manual
+        ? 0.25
+        : isKnown
+        ? (short ? 0.45 : 0.5)
+        : (short ? 0.75 : 0.6);
     if (top.probability < threshold) return null;
+    if (!manual &&
+        isKnown &&
+        short &&
+        guesses.length > 1 &&
+        top.probability - guesses[1].probability < 0.15) {
+      return null;
+    }
     return DetectedLanguage(
-      modelLanguageFromIdentifier(top.code)!,
+      code,
       top.probability,
       guesses.length > 1 ? guesses[1] : null,
     );
@@ -186,7 +204,7 @@ class TranslationService {
         manual: manual,
         catalog: catalog,
       );
-      if (result.translated) {
+      if (result.translated && !job.cancelled) {
         _cache[_cacheKey(key, target)] = result;
         while (_cache.length > cacheSize) {
           _cache.remove(_cache.keys.first);
@@ -267,7 +285,11 @@ class TranslationService {
     var from = source;
     if (from == null) {
       final plain = isHtml ? _stripTags(content) : content;
-      final detected = await detect(plain, minimum: manual ? 0.25 : 0.6);
+      final detected = await detect(
+        plain,
+        manual: manual,
+        known: await installedSources(),
+      );
       if (detected == null) {
         return const TranslationResult(TranslationOutcome.undetected);
       }
@@ -286,8 +308,7 @@ class TranslationService {
         }
       }
     }
-    if (from == target ||
-        (from.startsWith('zh') && target.startsWith('zh') && from == target)) {
+    if (identifierLanguage(from) == identifierLanguage(target)) {
       return TranslationResult(
         TranslationOutcome.sameLanguage,
         source: from,

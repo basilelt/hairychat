@@ -79,6 +79,25 @@ jobs:
       - run: flutter pub get
       - run: flutter build macos --debug
 
+  engine_macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Download the test models
+        working-directory: packages/hairy_translate
+        run: |
+          flutter pub get
+          dart run tool/fetch_test_models.dart "$RUNNER_TEMP/translation-store"
+      - name: Run the native engine tests
+        working-directory: packages/hairy_translate
+        env:
+          HAIRY_TRANSLATE_TEST_STORE: ${{ runner.temp }}/translation-store
+        run: flutter test test/engine_test.dart
+
   debug_ios:
     runs-on: macos-latest
     steps:

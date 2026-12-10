@@ -8,7 +8,7 @@ import 'bindings.dart' as bt;
 import 'engine.dart';
 
 const _htmlFlag = 1;
-const _maxLoadedModels = 4;
+const _maxLoadedModels = 2;
 
 final class _Cmd {
   _Cmd(this.id, this.op, this.args);

@@ -101,10 +101,11 @@ Future<bool> showModelDownloadDialog(
     return false;
   }
   if (!context.mounted || catalog == null) return false;
-  final size = directions.fold<int>(
-    0,
-    (s, d) => s + (catalog!.package(d)?.size ?? 0),
-  );
+  if (directions.any((d) => catalog!.package(d) == null)) {
+    _snack(context, l10n.translationUnsupported);
+    return false;
+  }
+  final size = directions.fold<int>(0, (s, d) => s + catalog!.package(d)!.size);
   final ok = await showOkCancelAlertDialog(
     context: context,
     title: l10n.translationDownloadTitle,
@@ -129,23 +130,22 @@ Future<bool> runModelDownload(
   var ignoreWifi = false;
   while (true) {
     if (!context.mounted) return false;
+    final download = m.download(directions, ignoreWifiOnly: ignoreWifi);
+    final dialog = showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      builder: (_) => _DownloadProgressDialog(m, directions, download),
+    );
+    Object? error;
     try {
-      final progress = showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _DownloadProgressDialog(m, directions),
-      );
-      Object? error;
-      try {
-        await m.download(directions, ignoreWifiOnly: ignoreWifi);
-      } catch (e) {
-        error = e;
-      }
-      if (context.mounted) Navigator.of(context, rootNavigator: false).pop();
-      await progress;
-      if (error == null) return true;
-      throw error;
-    } on WifiRequired {
+      await download;
+    } catch (e) {
+      error = e;
+    }
+    await dialog;
+    if (error == null) return true;
+    if (error is WifiRequired) {
       if (!context.mounted) return false;
       final again = await showOkCancelAlertDialog(
         context: context,
@@ -155,23 +155,44 @@ Future<bool> runModelDownload(
       );
       if (again != OkCancelResult.ok) return false;
       ignoreWifi = true;
-    } on DownloadCancelled {
-      return false;
-    } catch (e) {
-      if (context.mounted) _snack(context, '${l10n.translationFailed} $e');
-      return false;
+      continue;
     }
+    if (error is DownloadCancelled) return false;
+    if (context.mounted) _snack(context, '${l10n.translationFailed} $error');
+    return false;
   }
 }
 
-class _DownloadProgressDialog extends StatelessWidget {
-  const _DownloadProgressDialog(this.manager, this.directions);
+class _DownloadProgressDialog extends StatefulWidget {
+  const _DownloadProgressDialog(this.manager, this.directions, this.download);
 
   final TranslationManager manager;
   final List<ModelDirection> directions;
+  final Future<void> download;
+
+  @override
+  State<_DownloadProgressDialog> createState() =>
+      _DownloadProgressDialogState();
+}
+
+class _DownloadProgressDialogState extends State<_DownloadProgressDialog> {
+  @override
+  void initState() {
+    super.initState();
+    widget.download.then<void>(
+      (_) => _close(),
+      onError: (Object _) => _close(),
+    );
+  }
+
+  void _close() {
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final manager = widget.manager;
+    final directions = widget.directions;
     return AlertDialog(
       title: Text(L10n.of(context).translationDownloadTitle),
       content: ValueListenableBuilder(

@@ -118,11 +118,15 @@ class TranslationManager extends ChangeNotifier {
   bool autoTranslate(String roomId) => prefs.room(roomId).auto;
 
   Future<void> setRoomPrefs(String roomId, RoomTranslationPrefs value) async {
+    final targetChanged = prefs.room(roomId).target != value.target;
     await prefs.setRoom(roomId, value);
     for (final key in _states.keys.where((k) => k.startsWith('$roomId|'))) {
       final state = _states[key]!;
-      if (state.value.phase == TranslationPhase.skipped ||
-          state.value.phase == TranslationPhase.failed) {
+      final phase = state.value.phase;
+      if (targetChanged && phase != TranslationPhase.loading) {
+        state.value = EventTranslation.idle;
+      } else if (phase == TranslationPhase.skipped ||
+          phase == TranslationPhase.failed) {
         state.value = EventTranslation.idle;
       }
     }
@@ -165,6 +169,7 @@ class TranslationManager extends ChangeNotifier {
     state.value = const EventTranslation(TranslationPhase.loading);
     try {
       final svc = await service;
+      final known = await cachedCatalog();
       if (!await svc.isAvailable) {
         state.value = const EventTranslation(
           TranslationPhase.failed,
@@ -179,7 +184,7 @@ class TranslationManager extends ChangeNotifier {
         isHtml: source.isHtml,
         target: target,
         manual: manual,
-        catalog: _catalog,
+        catalog: known,
       );
       _jobs[key] = job;
       final result = await job.result;
@@ -214,6 +219,17 @@ class TranslationManager extends ChangeNotifier {
   void reset(Event event) {
     cancel(event);
     stateOf(event).value = EventTranslation.idle;
+  }
+
+  Future<ModelCatalog?> cachedCatalog() async {
+    if (_catalog != null) return _catalog;
+    final file = (await store).catalogFile;
+    if (!await file.exists()) return null;
+    try {
+      return _catalog = ModelCatalog.fromSnapshot(await file.readAsString());
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<ModelCatalog?> catalog({bool refresh = false}) async {
@@ -288,12 +304,31 @@ class TranslationManager extends ChangeNotifier {
 
       publish(DownloadProgress(0, pkg.size));
       try {
-        await st.download(pkg, cancel: token, onProgress: publish);
+        try {
+          await st.download(pkg, cancel: token, onProgress: publish);
+        } on DownloadFailed catch (e) {
+          if (!e.message.contains('HTTP 404')) rethrow;
+          final fresh = await catalog(refresh: true);
+          final again = fresh?.package(d);
+          if (again == null) rethrow;
+          await st.download(again, cancel: token, onProgress: publish);
+        }
       } finally {
         _cancels.remove(d.key);
         publish(null);
         _installedRevision++;
-        notifyListeners();
+      }
+    }
+    _resetUnavailable();
+    notifyListeners();
+  }
+
+  void _resetUnavailable() {
+    for (final state in _states.values) {
+      final phase = state.value.phase;
+      if (phase == TranslationPhase.skipped ||
+          phase == TranslationPhase.failed) {
+        state.value = EventTranslation.idle;
       }
     }
   }

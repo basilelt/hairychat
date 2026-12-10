@@ -1,0 +1,152 @@
+// SPDX-FileCopyrightText: 2026-Present HairyChat contributors
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
+import 'package:fluffychat/widgets/matrix.dart';
+import 'package:fluffychat/widgets/theme_builder.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../flows/auth_flows.dart';
+import '../flows/chat_flows.dart';
+import '../utils/fluffy_chat_tester.dart';
+
+const shotsDir = String.fromEnvironment('SHOTS', defaultValue: '');
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('On-device translation', (widgetTester) async {
+    final tester = await widgetTester.startFluffyChatTest();
+    await tester._translation();
+  }, timeout: const Timeout(Duration(minutes: 20)));
+}
+
+Finder _rich(String text) => find.textContaining(text, findRichText: true);
+
+extension on FluffyChatTester {
+  Future<void> shot(String name) async {
+    await tester.pump(const Duration(milliseconds: 600));
+    if (shotsDir.isEmpty) return;
+    await tester.runAsync(() async {
+      final view = tester.binding.renderViews.first;
+      // ignore: invalid_use_of_protected_member
+      final layer = view.layer! as OffsetLayer;
+      final image = await layer.toImage(Offset.zero & view.size, pixelRatio: 1);
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$shotsDir/$name.png')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(data!.buffer.asUint8List());
+    });
+  }
+
+  Future<void> openMenuAndTap(String label) async {
+    await tapOn(find.byTooltip('Show menu'));
+    await tapOn(label);
+  }
+
+  Future<void> _translation() async {
+    await ensureLoggedIn();
+    await tapOn(Key('accounts_and_settings_buttons'));
+    await tapOn('Settings');
+    await tapOn('Translation');
+    await waitFor(_rich('From Français'), timeout: const Duration(minutes: 1));
+    await shot('01-settings-before');
+
+    for (final lang in ['Français', 'Español', 'Deutsch']) {
+      await tapOn(_rich('From $lang'), pumpAndSettle: false);
+      await waitFor('$lang → English', timeout: const Duration(minutes: 5));
+    }
+    await waitUntilGone('No language models installed yet.');
+    await shot('02-settings-installed');
+    await goBack();
+    await goBack();
+
+    await tapOn('Polyglot');
+    await waitFor('Salut tout le monde', timeout: const Duration(seconds: 20));
+    await shot('03-chat-original');
+
+    await longPressOn(_rich('Guten Morgen zusammen'));
+    await openMenuAndTap('Translate');
+    await waitFor(
+      _rich('We will meet tomorrow'),
+      timeout: const Duration(seconds: 30),
+    );
+    await waitFor(_rich('translated on device · Deutsch → English'));
+    await shot('04-manual-translate-de');
+
+    await tapOn('Show original');
+    await waitFor(_rich('Guten Morgen zusammen'));
+    await waitFor('Show translation');
+    await tapOn('Show translation');
+    await waitFor(_rich('translated on device · Deutsch → English'));
+
+    await longPressOn(_rich('Salut alice'));
+    await openMenuAndTap('Translate');
+    await waitFor(
+      _rich('see you tomorrow'),
+      timeout: const Duration(seconds: 30),
+    );
+    await shot('05-formatted-translated');
+
+    await tapOn(ChatSettingsPopupMenu);
+    await tapOn('Translation');
+    await tapOn('Auto-translate incoming messages');
+    await shot('06-room-dialog');
+    await tapOn('Close');
+    await waitFor(
+      _rich('translated on device · Français → English'),
+      timeout: const Duration(seconds: 30),
+    );
+    await waitFor(
+      _rich('translated on device · Español → English'),
+      timeout: const Duration(seconds: 30),
+    );
+    await shot('07-auto-translate-light');
+
+    final context = tester.element(find.byType(Scaffold).first);
+    await ThemeController.of(context).setThemeMode(ThemeMode.dark);
+    await tester.pumpAndSettle();
+    await shot('08-auto-translate-dark');
+    await ThemeController.of(context).setThemeMode(ThemeMode.light);
+    await tester.pumpAndSettle();
+
+    await tapOn(ChatSettingsPopupMenu);
+    await tapOn('Translation');
+    await tapOn(find.byType(DropdownButtonFormField<String?>));
+    await tapOn('Español');
+    await tapOn('Close');
+    await longPressOn(_rich('Sounds great'));
+    await openMenuAndTap('Translate');
+    await waitFor('Download translation models');
+    await tapOn('Download', pumpAndSettle: false);
+    await waitFor(_rich('café'), timeout: const Duration(minutes: 5));
+    await waitFor(
+      _rich('translated on device · Deutsch → Español'),
+      timeout: const Duration(seconds: 60),
+    );
+    await shot('09-pivot-spanish');
+
+    await ensureGroupChatCreated();
+    await tapOn(ChatFlows.groupChatName);
+    final matrix = Matrix.of(tester.element(find.byType(Scaffold).first));
+    final group = matrix.client.rooms.firstWhere(
+      (r) => r.getLocalizedDisplayname() == ChatFlows.groupChatName,
+    );
+    expect(group.encrypted, isTrue);
+    await sendMessage('Bonjour tout le monde, merci beaucoup pour votre aide');
+    await longPressOn(_rich('Bonjour tout le monde, merci beaucoup'));
+    await openMenuAndTap('Translate');
+    await waitFor(
+      _rich('Hello everyone'),
+      timeout: const Duration(seconds: 30),
+    );
+    await shot('10-encrypted-room');
+  }
+}
