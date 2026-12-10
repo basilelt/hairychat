@@ -39,7 +39,7 @@ Future<bool> advancing(WidgetTester t, Finder f) async {
   return [
     for (var i = 0; i < controllers.length; i++)
       controllers[i].value.position != starts[i],
-  ].contains(true);
+  ].every((advanced) => advanced);
 }
 
 Future<void> settleVideos(FluffyChatTester t, int n) => t.waitForCondition(

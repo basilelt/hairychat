@@ -58,9 +58,7 @@ def make_gif(path, hue):
 def make_video(path, kind):
     src = "testsrc=size=480x270:rate=24" if kind == "plain" else "mandelbrot=size=480x270:rate=24"
     cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", src]
-    if kind == "plain":
-        cmd += ["-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-c:a", "aac"]
-    cmd += ["-t", "4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path]
+    cmd += ["-t", "4", "-an", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", path]
     run(*cmd)
 
 
