@@ -36,8 +36,8 @@ gk=${GK_ROOT:-$HOME/.cache/hairychat-perf/gk}
 keyring=""
 if [ -x "$gk/usr/bin/gnome-keyring-daemon" ]; then
   export LD_LIBRARY_PATH=$gk/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}
-  keyring="echo -n test | $gk/usr/bin/gnome-keyring-daemon --unlock --components=secrets >/dev/null;"
+  keyring="echo -n test | $gk/usr/bin/gnome-keyring-daemon --unlock --components=secrets >/dev/null; GK=\$(pgrep -n -x gnome-keyring-d); trap 'kill \$GK 2>/dev/null' EXIT;"
 fi
-dbus-run-session -- bash -c "$keyring"' exec xvfb-run -a -s "-screen 0 1280x800x24" "$@"' _ \
+dbus-run-session -- bash -c "$keyring"' xvfb-run -a -s "-screen 0 1280x800x24" "$@"' _ \
   flutter test integration_test/translation/translation_test.dart -d linux \
   --dart-define=HOMESERVER=localhost:"$port" --dart-define=SHOTS="$SHOTS"
