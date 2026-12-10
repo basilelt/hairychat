@@ -86,7 +86,10 @@ jobs:
           PERF_LIVE: "0"
           PERF_IDLE_SECONDS: "20"
           PERF_ONLY: startup_to_chat_list,chat_list_fling,chat_list_search,space_switch_x10,open_close_chat_x5,open_hot_chat,composer_typing,room_settings_invite,idle_chat_list,idle_chat
-        run: integration_test/perf/run.sh scenarios ci
+        run: |
+          set -o pipefail
+          integration_test/perf/run.sh scenarios ci 2>&1 | tee ci.log
+          python3 integration_test/perf/count_requests.py ci.log integration_test/perf/out/ci.json --container synapse
       - name: Check thresholds
         run: python3 integration_test/perf/thresholds.py check integration_test/perf/out/ci.json integration_test/perf/thresholds.ci.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

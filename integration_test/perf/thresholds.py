@@ -6,7 +6,7 @@
 
 """Regression gate for perf results.
 
-  thresholds.py generate out/final_a.json out/final_b.json out/final_c.json [--margin 1.5] > thresholds.json
+  thresholds.py generate out/final_a.json out/final_b.json out/final_c.json [--margin 1.5] [--keys frames,requests_total] > thresholds.json
   thresholds.py check out/run.json thresholds.json
 
 Gated metrics per scenario: wall_ms, build_p99_ms, build_worst_ms, missed_build_frames,
@@ -28,7 +28,7 @@ def load(path):
     return {r["name"]: r for r in data["results"]}
 
 
-def generate(paths, margin):
+def generate(paths, margin, keys=None):
     runs = [load(p) for p in paths]
     out = {}
     for name in runs[0]:
@@ -37,6 +37,8 @@ def generate(paths, margin):
             continue
         out[name] = {}
         for k, floor in GATED.items():
+            if keys and k not in keys:
+                continue
             worst = max(r.get(k, 0) for r in rows)
             if any(k in r for r in rows):
                 out[name][k] = round(max(worst * margin, worst + floor), 1)
@@ -65,6 +67,7 @@ def check(path, thr_path):
 if __name__ == "__main__":
     if sys.argv[1] == "generate":
         margin = float(sys.argv[sys.argv.index("--margin") + 1]) if "--margin" in sys.argv else 1.5
-        generate([a for a in sys.argv[2:] if a.endswith(".json")], margin)
+        keys = sys.argv[sys.argv.index("--keys") + 1].split(",") if "--keys" in sys.argv else None
+        generate([a for a in sys.argv[2:] if a.endswith(".json")], margin, keys)
     else:
         sys.exit(check(sys.argv[2], sys.argv[3]))
