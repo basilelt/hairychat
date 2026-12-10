@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/pages/sign_in/view_model/model/public_homeserver_data.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:flutter/rendering.dart';
@@ -11,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'data/environment_constants.dart';
 import 'flows/auth_flows.dart';
 import 'flows/chat_flows.dart';
 import 'utils/fluffy_chat_tester.dart';
@@ -21,9 +23,8 @@ Future<void> _shot(WidgetTester tester, String name) async {
   }
   final renderView = tester.binding.renderViews.first;
   final layer = renderView.debugLayer! as OffsetLayer;
-  final pixelRatio = tester.view.devicePixelRatio;
   final image = await tester.runAsync(
-    () => layer.toImage(Offset.zero & renderView.size, pixelRatio: pixelRatio),
+    () => layer.toImage(Offset.zero & tester.view.physicalSize),
   );
   final bytes = await tester.runAsync(
     () => image!.toByteData(format: ui.ImageByteFormat.png),
@@ -84,7 +85,17 @@ void main() {
     await tester.waitFor('Sign in');
     await _shot(widgetTester, '01_intro_light');
 
-    await tester.ensureLoggedIn();
+    await tester.tapOn('Sign in', pumpAndSettle: false);
+    await widgetTester.pump(const Duration(seconds: 1));
+    await tester.enterText(TextField, 'http://$homeserver', index: 0);
+    await tester.tapOn(RadioListTile<PublicHomeserverData>, index: 0);
+    await tester.tapOn('Continue');
+    await tester.waitFor('Log in to http://$homeserver');
+    await tester.enterText(TextField, user1Name, index: 0);
+    await tester.enterText(TextField, user1Pw, index: 1);
+    await tester.tapOn('Login');
+    await tester.initCryptoIdentity();
+    await tester.skipNoNotificationsDialog();
     await tester.ensureGroupChatCreated();
     await _setTheme(widgetTester, ThemeMode.light);
     await _shot(widgetTester, '02_chat_list_light');
