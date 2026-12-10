@@ -5,6 +5,9 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/pages/chat_list/chat_list.dart';
+import 'package:fluffychat/pages/intro/intro_page.dart';
+import 'package:fluffychat/pages/sign_in/view_model/model/public_homeserver_data.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
@@ -13,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/environment_constants.dart';
 import '../flows/auth_flows.dart';
 import '../flows/chat_flows.dart';
 import '../utils/fluffy_chat_tester.dart';
@@ -51,8 +55,33 @@ extension on FluffyChatTester {
     await tapOn(label);
   }
 
+  Future<void> signIn() async {
+    await waitFor(
+      find.byWidgetPredicate((w) => w is ChatList || w is IntroPage),
+    );
+    if (find.byType(IntroPage).evaluate().isEmpty) return;
+    await tapOn('Sign in', pumpAndSettle: false);
+    await tester.pump(const Duration(seconds: 1));
+    await enterText(TextField, 'http://$homeserver', index: 0);
+    await tester.pump(const Duration(seconds: 2));
+    await tapOn(
+      RadioListTile<PublicHomeserverData>,
+      index: 0,
+      pumpAndSettle: false,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tapOn('Continue', pumpAndSettle: false);
+    await waitFor('Log in to http://$homeserver');
+    await enterText(TextField, user1Name, index: 0);
+    await enterText(TextField, user1Pw, index: 1);
+    await tapOn('Login', pumpAndSettle: false);
+    await waitFor(ChatList, timeout: const Duration(minutes: 1));
+    await initCryptoIdentity();
+    await skipNoNotificationsDialog();
+  }
+
   Future<void> _translation() async {
-    await ensureLoggedIn();
+    await signIn();
     await tapOn(Key('accounts_and_settings_buttons'));
     await tapOn('Settings');
     await tapOn('Translation');
