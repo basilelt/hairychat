@@ -13,6 +13,13 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'translation_test_utils.dart';
 
+class _SignedInClient extends Client {
+  _SignedInClient(super.name, {required super.database});
+
+  @override
+  UserId? get userID => UserId('@me:fakeServer.notExisting');
+}
+
 void main() {
   late Client client;
   late Room room;
@@ -23,7 +30,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await AppSettings.init(loadWebConfigFile: false);
-    client = Client(
+    client = _SignedInClient(
       'translation',
       database: await MatrixSdkDatabase.init(
         'test',
@@ -112,21 +119,13 @@ void main() {
       final own = textEvent(
         room,
         'Bonjour tout le monde, merci',
-        sender: client.userID ?? '@me:x',
+        sender: '@me:fakeServer.notExisting',
       );
-      await tester.pumpWidget(app(own));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.pumpAndSettle();
+      await pumpApp(tester, own);
       expect(engine.translations, isEmpty);
 
       final english = textEvent(room, 'Hello everyone, thank you', id: r'$en');
-      await tester.pumpWidget(app(english));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await tester.pumpAndSettle();
+      await pumpApp(tester, english);
       expect(engine.translations, isEmpty);
       expect(find.text('Hello everyone, thank you'), findsOneWidget);
     },
