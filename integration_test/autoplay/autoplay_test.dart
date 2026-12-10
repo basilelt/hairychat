@@ -139,15 +139,17 @@ void main() {
 
     await widgetTester.binding.setSurfaceSize(const Size(1280, 1600));
     final c = tester.client;
-    final encId = await c.createRoom(
-      name: 'Autoplay Encrypted',
-      preset: CreateRoomPreset.privateChat,
-      initialState: [
-        StateEvent(
-          type: EventTypes.Encryption,
-          content: {'algorithm': AlgorithmTypes.megolmV1AesSha2},
-        ),
-      ],
+    final encId = RoomId(
+      await c.createRoom(
+        name: 'Autoplay Encrypted',
+        preset: CreateRoomPreset.privateChat,
+        initialState: [
+          StateEvent(
+            type: EventTypes.Encryption,
+            content: {'algorithm': AlgorithmTypes.megolmV1AesSha2},
+          ),
+        ],
+      ),
     );
     await tester.waitForCondition(
       'encrypted room',
