@@ -128,6 +128,8 @@ abstract class ClientManager {
       importantStateEvents: <String>{
         // To make room emotes work
         'im.ponies.room_emotes',
+        'm.room.image_pack',
+        'io.github.basilelt.hairychat.pack_order',
         // To display call state in chat list
         MatrixRtcCallMember.eventType,
       },

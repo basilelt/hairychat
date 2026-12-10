@@ -144,6 +144,18 @@ class SettingsNotificationsView extends StatelessWidget {
                         color: theme.colorScheme.error,
                       ),
                     ),
+                  if (pushService?.firebaseEnabled == true &&
+                      AppSettings.pushNotificationsGatewayUrl.value.isEmpty &&
+                      !AppSettings.unifiedPushRegistered.value)
+                    ListTile(
+                      title: Text(L10n.of(context).pushGatewayNotSet),
+                      subtitle: Text(L10n.of(context).pushGatewayNotSetBody),
+                      leading: Icon(
+                        Icons.warning_amber_outlined,
+                        color: theme.colorScheme.error,
+                      ),
+                      onTap: controller.editPushGateway,
+                    ),
                   if (PlatformInfos.isAndroid)
                     FutureBuilder(
                       future: UnifiedPush.getDistributors(),
