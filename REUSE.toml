@@ -60,7 +60,7 @@ path = [
     "windows/runner/resources/app_icon.ico",
 ]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2017-Present Fabiyamada"
+SPDX-FileCopyrightText = ["2017-Present Fabiyamada", "2026-Present HairyChat contributors (modifications: ears removed, fur added)"]
 SPDX-License-Identifier = "CC-BY-4.0"
 
 # Artwork
