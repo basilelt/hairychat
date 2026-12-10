@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:fluffychat/pages/chat/chat_view.dart';
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/intro/intro_page.dart';
 import 'package:fluffychat/translation/translation_settings_page.dart';
@@ -137,10 +138,17 @@ extension on FluffyChatTester {
     await tapOn('Show translation');
     await waitFor(_rich('translated on device · Deutsch → English'));
 
-    final formatted = _rich('Salut alice').first;
+    final formatted = find
+        .descendant(of: find.byType(ChatView), matching: _rich('demain matin'))
+        .first;
     final box = tester.getRect(formatted);
     final link = tester.getCenter(
-      find.text('ce guide', findRichText: true).first,
+      find
+          .descendant(
+            of: find.byType(ChatView),
+            matching: find.text('ce guide', findRichText: true),
+          )
+          .first,
     );
     final points = {
       'center': box.center,
