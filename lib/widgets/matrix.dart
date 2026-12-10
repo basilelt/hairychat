@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
+import 'package:fluffychat/utils/hairy_stickers/sticker_service.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
@@ -24,7 +25,6 @@ import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
@@ -140,9 +140,6 @@ class MatrixState extends State<Matrix> {
 
   Client? _loginClientCandidate;
 
-  AudioPlayer? audioPlayer;
-  final ValueNotifier<String?> voiceMessageEventId = ValueNotifier(null);
-
   Future<Client> getLoginClient() async {
     if (widget.clients.isNotEmpty && !client.isLogged()) {
       return client;
@@ -221,6 +218,7 @@ class MatrixState extends State<Matrix> {
       );
       return;
     }
+    HairyStickerService.attach(c);
     onRoomKeyRequestSub[name] ??= c.onRoomKeyRequest.stream.listen((
       RoomKeyRequest request,
     ) async {
@@ -430,8 +428,6 @@ class MatrixState extends State<Matrix> {
     onLogoutSub.clear();
     onNotification.clear();
     onUiaRequest.clear();
-
-    voiceMessageEventId.dispose();
 
     super.dispose();
   }

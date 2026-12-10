@@ -29,7 +29,7 @@ enum AppSettings<T> {
   unifiedPushEndpoint<String>('chat.fluffy.unifiedpush.endpoint', ''),
   pushNotificationsGatewayUrl<String>(
     'pushNotificationsGatewayUrl',
-    'https://push.fluffychat.im/_matrix/push/v1/notify',
+    String.fromEnvironment('HAIRY_PUSH_GATEWAY'),
   ),
   pushNotificationsPusherFormat<String>(
     'pushNotificationsPusherFormat',

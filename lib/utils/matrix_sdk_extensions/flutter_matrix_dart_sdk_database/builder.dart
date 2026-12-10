@@ -106,8 +106,15 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   final openDatabaseOptions = OpenDatabaseOptions(
     version: 1,
     // most important : apply encryption when opening the DB
-    onConfigure: (db) =>
-        helper?.applyPragmaKey(db, ensureIncrementalAutoVacuum: true),
+    onConfigure: (db) async {
+      await helper?.applyPragmaKey(db, ensureIncrementalAutoVacuum: true);
+      // The push handler and notification actions can open the database
+      // while the app holds it. Wait instead of failing with "database is locked".
+      await db.execute('PRAGMA busy_timeout = 5000');
+      if (PlatformInfos.isAndroid) {
+        await db.rawQuery('PRAGMA journal_mode = WAL');
+      }
+    },
   );
 
   late final Database database;

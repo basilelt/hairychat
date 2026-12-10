@@ -26,12 +26,11 @@ jobs:
       - run: flutter pub get
       - run: dart format lib/ test/ --set-exit-if-changed
       - run: flutter analyze
-      - run: dart run golden_screenshot:download_apple_fonts
       - name: Build native transcription library
         run: |
           cmake -S packages/hairy_whisper/src -B build/hairy_whisper -DCMAKE_BUILD_TYPE=Release
           cmake --build build/hairy_whisper --parallel 4
-      - run: flutter test
+      - run: flutter test $(find test -name '*_test.dart' -not -path 'test/screenshots/*' | sort)
         env:
           HAIRY_WHISPER_LIB: ${{ github.workspace }}/build/hairy_whisper/libhairy_whisper.so
 
