@@ -117,8 +117,6 @@ jobs:
           fi
           ./scripts/add-firebase-messaging.sh
       - run: flutter pub get
-      - name: Build split APKs
-        run: flutter build apk --release --split-per-abi --build-name "$BUILD_NAME"
       - name: Build universal APK
         run: flutter build apk --release --build-name "$BUILD_NAME"
       - name: Collect and verify
@@ -127,9 +125,6 @@ jobs:
           mkdir -p dist
           out=build/app/outputs/flutter-apk
           cp "$out/app-release.apk" "dist/HairyChat-$VERSION-universal.apk"
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "$out/app-$abi-release.apk" "dist/HairyChat-$VERSION-$abi.apk"
-          done
           apksigner=$(find "$ANDROID_HOME"/build-tools -name apksigner | sort -V | tail -n1)
           for f in dist/*.apk; do
             "$apksigner" verify --print-certs "$f" | grep -E "Signer #1 certificate SHA-256"
