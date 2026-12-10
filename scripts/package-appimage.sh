@@ -29,6 +29,10 @@ if command -v convert >/dev/null; then
 else
   cp "$root/assets/logo/img/logo.png" "$icon"
 fi
+mkdir -p "$appdir/usr/bin/lib"
+for lib in $(ldconfig -p | awk '/libmpv\.so\.[0-9]+ / {print $NF}' | sort -u); do
+  cp -L "$lib" "$appdir/usr/bin/lib/"
+done
 cp "$icon" "$appdir/io.github.basilelt.hairychat.png"
 cat >"$appdir/AppRun" <<'RUN'
 #!/bin/sh
