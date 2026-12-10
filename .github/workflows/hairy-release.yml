@@ -156,7 +156,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: flutter pub get
       - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign --build-name "$BUILD_NAME"
+        # Xcode intermittently crashes while resolving Swift packages (NSMutableArray insertObjects); a retry succeeds
+        run: |
+          for i in 1 2 3; do
+            flutter build ios --release --no-codesign --build-name "$BUILD_NAME" && exit 0
+            echo "iOS build attempt $i failed, retrying"
+          done
+          exit 1
       - name: Package IPAs
         run: |
           set -euo pipefail
