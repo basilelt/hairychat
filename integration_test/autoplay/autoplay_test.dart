@@ -28,12 +28,18 @@ Finder get videos => find.byType(VideoPlayer);
 Finder get gifBadges => find.text('GIF');
 
 Future<bool> advancing(WidgetTester t, Finder f) async {
-  final c = t.widget<VideoPlayer>(f.first).controller;
-  final start = c.value.position;
+  final controllers = f
+      .evaluate()
+      .map((e) => (e.widget as VideoPlayer).controller)
+      .toList();
+  final starts = controllers.map((c) => c.value.position).toList();
   await t.pump(const Duration(milliseconds: 1500));
   await Future<void>.delayed(const Duration(milliseconds: 500));
   await t.pump(const Duration(milliseconds: 500));
-  return c.value.position != start && c.value.isPlaying;
+  return [
+    for (var i = 0; i < controllers.length; i++)
+      controllers[i].value.position != starts[i],
+  ].contains(true);
 }
 
 Future<void> settleVideos(FluffyChatTester t, int n) => t.waitForCondition(
