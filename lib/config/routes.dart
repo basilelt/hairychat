@@ -31,6 +31,7 @@ import 'package:fluffychat/pages/settings_notifications/settings_notifications.d
 import 'package:fluffychat/pages/settings_password/settings_password.dart';
 import 'package:fluffychat/pages/settings_security/settings_security.dart';
 import 'package:fluffychat/pages/settings_style/settings_style.dart';
+import 'package:fluffychat/pages/settings_transcription/settings_transcription.dart';
 import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
 import 'package:fluffychat/pages/sticker_manager/sticker_manager.dart';
 import 'package:fluffychat/pages/sticker_sources/sticker_sources.dart';
@@ -294,6 +295,15 @@ abstract class AppRoutes {
                         context,
                         state,
                         const TranslationSettingsPage(),
+                      ),
+                      redirect: loggedOutRedirect,
+                    ),
+                    GoRoute(
+                      path: 'transcription',
+                      pageBuilder: (context, state) => defaultPageBuilder(
+                        context,
+                        state,
+                        const SettingsTranscription(),
                       ),
                       redirect: loggedOutRedirect,
                     ),

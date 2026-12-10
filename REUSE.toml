@@ -60,18 +60,41 @@ path = [
     "windows/runner/resources/app_icon.ico",
 ]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2017-Present Fabiyamada"
+SPDX-FileCopyrightText = ["2017-Present Fabiyamada", "2026-Present HairyChat contributors (modifications: ears removed, fur added)"]
 SPDX-License-Identifier = "CC-BY-4.0"
 
-# Artwork
 [[annotations]]
 path = [
-    "assets/logo/*/mascot.**",
-    "assets/logo/*/banner.**",
+    "packages/hairy_whisper/darwin/hairy_whisper/Sources/hairy_whisper/third_party/whisper.cpp/**"
 ]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026-Present Christian Kußowski"
-SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
+SPDX-FileCopyrightText = "2023-2026 The ggml authors"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+    "packages/hairy_whisper/darwin/hairy_whisper/Sources/hairy_whisper/third_party/opus/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2001-Present Xiph.Org Foundation and contributors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = [
+    "packages/hairy_whisper/**",
+    "!packages/hairy_whisper/darwin/hairy_whisper/Sources/hairy_whisper/third_party/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to HairyChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = [
+    "test/transcription/fixtures/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to HairyChat"
+SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
 path = [
