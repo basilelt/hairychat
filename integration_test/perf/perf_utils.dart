@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2019-Present Christian Kußowski
+// SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -58,7 +63,7 @@ class PerfResult {
       final stat = File('${task.path}/stat').readAsStringSync();
       final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
       final ms = (int.parse(fields[11]) + int.parse(fields[12])) * 10;
-      if (comm.endsWith('.ui') || comm == 'fluffychat') ui += ms;
+      if (comm.endsWith('.ui') || task.path.endsWith('/$pid')) ui += ms;
     }
   } catch (_) {}
   return (total: total, ui: ui);
@@ -80,10 +85,12 @@ Future<PerfResult> measure(
   binding.addTimingsCallback(callback);
   if (profiler.available) await profiler.clear();
   final cpu0 = processCpuMs();
+  final startedAt = DateTime.now().toUtc();
   final sw = Stopwatch()..start();
   await action();
   sw.stop();
   final cpu1 = processCpuMs();
+  final endedAt = DateTime.now().toUtc();
   await Future<void>.delayed(const Duration(milliseconds: 300));
   binding.removeTimingsCallback(callback);
   final build =
@@ -108,6 +115,10 @@ Future<PerfResult> measure(
       print('PERF_PROFILE $name $l');
     }
   }
+  // ignore: avoid_print
+  print(
+    'PERF_MARK $name ${startedAt.toIso8601String()} ${endedAt.toIso8601String()}',
+  );
   final line = jsonEncode(r.toJson());
   // ignore: avoid_print
   print('PERF_RESULT $line');

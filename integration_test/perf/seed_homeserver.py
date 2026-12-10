@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2019-Present Christian Kußowski
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Seeds a local Synapse with a realistic heavy account for performance runs.
 
 Usage: seed_homeserver.py [--hs http://localhost] [--rooms 300] [--stickers-packs 12]

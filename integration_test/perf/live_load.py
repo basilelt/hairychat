@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2019-Present Christian Kußowski
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Simulates a second user sending messages and typing in alice's rooms.
 
 Usage: live_load.py [--hs http://localhost] [--seconds 120] [--rate 2]
@@ -18,11 +23,6 @@ ap.add_argument("--seconds", type=int, default=120)
 ap.add_argument("--rate", type=float, default=2.0, help="messages per second")
 a = ap.parse_args()
 s.HS = a.hs
-# Desktop notifications need a notification daemon; the master rule silences them
-# without changing how unread counts are synced.
-_, alice_tok = s.register_or_login(*s.ALICE)
-s.call("PUT", "/_matrix/client/v3/pushrules/global/override/.m.rule.master/enabled", alice_tok,
-       {"enabled": True})
 uid, tok = s.register_or_login(*s.BOB)
 rooms = json.load(open("seed_result.json"))["bob_rooms"]
 end = time.time() + a.seconds

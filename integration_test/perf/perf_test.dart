@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2019-Present Christian Kußowski
+// SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/pages/chat/chat_view.dart';
 import 'package:fluffychat/pages/chat/events/image_bubble.dart';
@@ -9,6 +14,7 @@ import 'package:fluffychat/pages/intro/intro_page.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +38,7 @@ void main() {
     'perf $phase',
     (widgetTester) async {
       final launch = Stopwatch()..start();
-      if (layout == 'narrow') {
+      if (layout == 'narrow' && defaultTargetPlatform == TargetPlatform.linux) {
         widgetTester.view.devicePixelRatio = 2;
         widgetTester.view.physicalSize = const Size(900, 1800);
         addTearDown(widgetTester.view.reset);
@@ -86,6 +92,21 @@ void main() {
         print(
           'PERF_RESULT {"name":"login_to_first_sync","wall_ms":${sw.elapsedMilliseconds}}',
         );
+        results.add(
+          PerfResult(
+            'login_to_first_sync',
+            sw.elapsedMilliseconds,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+          ),
+        );
+        publishResults(binding);
         await realDelay(widgetTester, const Duration(seconds: 15));
         return;
       }
@@ -127,9 +148,10 @@ void main() {
 
       Future<void> home() async {
         await AppSettings.displayNavigationRail.setItem(false);
-        widgetTester.view.physicalSize = const Size(901, 1800);
+        final resize = defaultTargetPlatform == TargetPlatform.linux;
+        if (resize) widgetTester.view.physicalSize = const Size(901, 1800);
         await settle();
-        widgetTester.view.physicalSize = const Size(900, 1800);
+        if (resize) widgetTester.view.physicalSize = const Size(900, 1800);
         await go('/rooms');
         final list = find.byType(ChatList);
         if (list.evaluate().isNotEmpty) {

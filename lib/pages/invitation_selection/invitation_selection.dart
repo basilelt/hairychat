@@ -35,7 +35,10 @@ class InvitationSelectionController extends State<InvitationSelection> {
   Future<List<User>>? _contacts;
 
   Future<List<User>> getContacts(BuildContext context) =>
-      _contacts ??= _loadContacts(context);
+      _contacts ??= _loadContacts(context).catchError((Object e, StackTrace s) {
+        _contacts = null;
+        Error.throwWithStackTrace(e, s);
+      });
 
   Future<List<User>> _loadContacts(BuildContext context) async {
     final client = Matrix.of(context).client;

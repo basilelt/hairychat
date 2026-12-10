@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2019-Present Christian Kußowski
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 # Usage: integration_test/perf/run.sh <login|scenarios> <label> [device]
 #   login      logs alice in once, waits for the first sync and snapshots the app data
 #   scenarios  restores the snapshot (identical populated DB every run), runs all scenarios
@@ -17,7 +22,7 @@ cmd=(flutter drive --profile -d "$device"
   --dart-define=PERF_PHASE="$phase" --dart-define=PERF_LABEL="$label"
   --dart-define=PERF_IDLE_SECONDS="${PERF_IDLE_SECONDS:-30}" --dart-define=PERF_LAYOUT="${PERF_LAYOUT:-narrow}" --dart-define=PERF_PROFILE="${PERF_PROFILE:-false}" --dart-define=PERF_ONLY="${PERF_ONLY:-}")
 if [ "$phase" = scenarios ] && [ "${PERF_LIVE:-1}" = 1 ]; then
-  (cd "$(dirname "$0")" && exec python3 live_load.py --seconds "${PERF_LIVE_SECONDS:-900}" --rate "${PERF_LIVE_RATE:-1}" >/dev/null 2>&1) &
+  (cd "$(dirname "$0")" && exec python3 live_load.py --seconds "${PERF_LIVE_SECONDS:-7200}" --rate "${PERF_LIVE_RATE:-1}" >/dev/null 2>&1) &
   live=$!
   trap 'kill $live 2>/dev/null || true' EXIT
 fi
@@ -44,7 +49,9 @@ else
   keyring=""
 fi
 status=0
-dbus-run-session -- bash -c "$keyring"' exec nice -n 10 xvfb-run -a -s "-screen 0 1280x800x24" "$@"' _ "${cmd[@]}" || status=$?
+dunst=$root/dunst/root/usr/bin/dunst
+[ -x "$dunst" ] || dunst=true
+dbus-run-session -- bash -c "$keyring"' exec nice -n 10 xvfb-run -a -s "-screen 0 1280x800x24" bash -c "$0 >/dev/null 2>&1 & exec \"\$@\"" _ "$@"' "$dunst" "${cmd[@]}" || status=$?
 if [ "$phase" = login ] && [ "$status" = 0 ]; then
   rm -rf "$root/snapshot" && cp -a "$home" "$root/snapshot"
 fi
