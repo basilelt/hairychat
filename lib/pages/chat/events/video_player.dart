@@ -294,6 +294,7 @@ class _InlineVideo extends StatefulWidget {
 
 class _InlineVideoState extends State<_InlineVideo> {
   VideoPlayerController? _controller;
+  Size _size = Size.zero;
   bool _disposed = false;
 
   @override
@@ -331,6 +332,7 @@ class _InlineVideoState extends State<_InlineVideo> {
         await controller.dispose();
         return;
       }
+      _size = controller.value.size;
       if (mounted) setState(() {});
       await controller.setVolume(0);
       await controller.setLooping(true);
@@ -350,15 +352,15 @@ class _InlineVideoState extends State<_InlineVideo> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    if (controller == null || controller.value.size.isEmpty) {
+    if (controller == null || _size.isEmpty) {
       return const SizedBox.shrink();
     }
     return FittedBox(
       fit: widget.fit,
       clipBehavior: Clip.hardEdge,
       child: SizedBox(
-        width: controller.value.size.width,
-        height: controller.value.size.height,
+        width: _size.width,
+        height: _size.height,
         child: VideoPlayer(controller),
       ),
     );
