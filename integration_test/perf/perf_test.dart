@@ -15,6 +15,8 @@ import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,7 @@ import 'perf_utils.dart';
 const phase = String.fromEnvironment('PERF_PHASE', defaultValue: 'scenarios');
 const layout = String.fromEnvironment('PERF_LAYOUT', defaultValue: 'narrow');
 const profileCpu = bool.fromEnvironment('PERF_PROFILE');
+const traceWidgets = bool.fromEnvironment('PERF_TRACE_WIDGETS');
 const idleSeconds = int.fromEnvironment('PERF_IDLE_SECONDS', defaultValue: 30);
 const only = String.fromEnvironment('PERF_ONLY');
 
@@ -134,7 +137,14 @@ void main() {
           0,
         ),
       );
-      if (profileCpu) await profiler.connect();
+      if (profileCpu) {
+        await profiler.connect();
+        if (traceWidgets) {
+          debugProfileBuildsEnabled = true;
+          debugProfileLayoutsEnabled = true;
+          debugProfilePaintsEnabled = true;
+        }
+      }
       await realDelay(widgetTester, const Duration(seconds: 10));
 
       BuildContext ctx() => widgetTester.element(find.byType(ChatList));
@@ -506,7 +516,25 @@ void main() {
         await until(find.byType(ChatListItem));
       });
 
-      Future<void> idleBody() => idle(binding, Duration(seconds: idleSeconds));
+      Future<void> idleBody() async {
+        if (traceWidgets) {
+          final owners = <String>[];
+          void visit(Element e) {
+            if (e is StatefulElement && e.state is TickerProvider) {
+              owners.add(e.widget.runtimeType.toString());
+            }
+            e.visitChildren(visit);
+          }
+
+          widgetTester.binding.rootElement!.visitChildren(visit);
+          // ignore: avoid_print
+          print(
+            'PERF_TICKERS transient=${SchedulerBinding.instance.transientCallbackCount} owners=${owners.toSet()}',
+          );
+        }
+        await idle(binding, Duration(seconds: idleSeconds));
+      }
+
       Future<void> settleIdle() =>
           realDelay(widgetTester, const Duration(seconds: 3));
       await scenario('idle_chat_list', idleBody);

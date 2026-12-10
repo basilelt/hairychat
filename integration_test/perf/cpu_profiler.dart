@@ -67,17 +67,18 @@ class CpuProfiler {
         (open['$tid|$name'] ??= []).add(ts);
       } else if (ph == 'E') {
         final stack = open['$tid|$name'];
-        if (stack != null && stack.isNotEmpty)
-          if (stack != null && stack.isNotEmpty) {
-            add(name, ts - stack.removeLast());
-          }
+        if (stack != null && stack.isNotEmpty) {
+          add(name, ts - stack.removeLast());
+        }
       }
     }
     final names = total.keys.toList()
       ..sort((a, b) => total[b]!.compareTo(total[a]!));
     return [
       'TIMELINE (name total_ms count worst_ms):',
-      for (final n in names.take(25))
+      for (final n in names.take(
+        const int.fromEnvironment('PERF_TL_TOP', defaultValue: 25),
+      ))
         '  $n ${(total[n]! / 1000).toStringAsFixed(1)} ${count[n]} ${(worst[n]! / 1000).toStringAsFixed(1)}',
     ];
   }
