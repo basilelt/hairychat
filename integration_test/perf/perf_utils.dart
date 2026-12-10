@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'cpu_profiler.dart';
+
 class PerfResult {
   final String name;
   final int wallMs;
@@ -48,13 +50,15 @@ class PerfResult {
   var total = 0;
   var ui = 0;
   try {
+    final stat = File('/proc/self/stat').readAsStringSync();
+    final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
+    total = (int.parse(fields[11]) + int.parse(fields[12])) * 10;
     for (final task in Directory('/proc/self/task').listSync()) {
       final comm = File('${task.path}/comm').readAsStringSync().trim();
       final stat = File('${task.path}/stat').readAsStringSync();
       final fields = stat.substring(stat.lastIndexOf(')') + 2).split(' ');
       final ms = (int.parse(fields[11]) + int.parse(fields[12])) * 10;
-      total += ms;
-      if (comm.endsWith('.ui')) ui += ms;
+      if (comm.endsWith('.ui') || comm == 'fluffychat') ui += ms;
     }
   } catch (_) {}
   return (total: total, ui: ui);
@@ -74,6 +78,7 @@ Future<PerfResult> measure(
   final timings = <FrameTiming>[];
   void callback(List<FrameTiming> t) => timings.addAll(t);
   binding.addTimingsCallback(callback);
+  if (profiler.available) await profiler.clear();
   final cpu0 = processCpuMs();
   final sw = Stopwatch()..start();
   await action();
@@ -97,6 +102,12 @@ Future<PerfResult> measure(
     build.where((b) => b > 16.6).length,
   );
   results.add(r);
+  if (profiler.available) {
+    for (final l in await profiler.summary()) {
+      // ignore: avoid_print
+      print('PERF_PROFILE $name $l');
+    }
+  }
   final line = jsonEncode(r.toJson());
   // ignore: avoid_print
   print('PERF_RESULT $line');
@@ -115,4 +126,17 @@ Future<void> realDelay(WidgetTester tester, Duration d) async {
   }
 }
 
-Future<void> idle(Duration d) => Future<void>.delayed(d);
+Future<void> idle(IntegrationTestWidgetsFlutterBinding binding, Duration d) =>
+    Future<void>.delayed(d);
+
+String threadNames() {
+  try {
+    return Directory('/proc/self/task')
+        .listSync()
+        .map((t) => File('${t.path}/comm').readAsStringSync().trim())
+        .toSet()
+        .join(',');
+  } catch (_) {
+    return '';
+  }
+}

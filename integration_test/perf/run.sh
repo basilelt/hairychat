@@ -15,7 +15,12 @@ cmd=(flutter drive --profile -d "$device"
   --target=integration_test/perf/perf_test.dart
   --dart-define=HOMESERVER="${HOMESERVER:-localhost}"
   --dart-define=PERF_PHASE="$phase" --dart-define=PERF_LABEL="$label"
-  --dart-define=PERF_IDLE_SECONDS="${PERF_IDLE_SECONDS:-120}" --dart-define=PERF_LAYOUT="${PERF_LAYOUT:-narrow}")
+  --dart-define=PERF_IDLE_SECONDS="${PERF_IDLE_SECONDS:-30}" --dart-define=PERF_LAYOUT="${PERF_LAYOUT:-narrow}" --dart-define=PERF_PROFILE="${PERF_PROFILE:-false}" --dart-define=PERF_ONLY="${PERF_ONLY:-}")
+if [ "$phase" = scenarios ] && [ "${PERF_LIVE:-1}" = 1 ]; then
+  (cd "$(dirname "$0")" && exec python3 live_load.py --seconds "${PERF_LIVE_SECONDS:-900}" --rate "${PERF_LIVE_RATE:-1}" >/dev/null 2>&1) &
+  live=$!
+  trap 'kill $live 2>/dev/null || true' EXIT
+fi
 if [ "$device" != linux ]; then
   PERF_OUT=$PERF_OUT "${cmd[@]}"
   exit
@@ -37,7 +42,9 @@ if [ -x "$gk/usr/bin/gnome-keyring-daemon" ]; then
 else
   keyring=""
 fi
-dbus-run-session -- bash -c "$keyring"' exec nice -n 10 xvfb-run -a -s "-screen 0 1280x800x24" "$@"' _ "${cmd[@]}"
-if [ "$phase" = login ]; then
+status=0
+dbus-run-session -- bash -c "$keyring"' exec nice -n 10 xvfb-run -a -s "-screen 0 1280x800x24" "$@"' _ "${cmd[@]}" || status=$?
+if [ "$phase" = login ] && [ "$status" = 0 ]; then
   rm -rf "$root/snapshot" && cp -a "$home" "$root/snapshot"
 fi
+exit "$status"
