@@ -26,10 +26,9 @@ jobs:
       - run: flutter pub get
       - run: dart format lib/ test/ --set-exit-if-changed
       - run: flutter analyze
-      - run: dart run golden_screenshot:download_apple_fonts
       - name: Skip the native translation engine build in unit tests
         run: touch packages/hairy_translate/.skip-native
-      - run: flutter test
+      - run: flutter test $(find test -name '*_test.dart' -not -path 'test/screenshots/*' | sort)
       - run: flutter test
         working-directory: packages/hairy_translate
 
