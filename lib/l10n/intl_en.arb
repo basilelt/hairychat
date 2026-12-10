@@ -1382,6 +1382,21 @@
         "type": "String",
         "placeholders": {}
     },
+    "pushGatewayNotSet": "Push gateway not set",
+    "@pushGatewayNotSet": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "pushGatewayNotSetBody": "Tap to enter the URL of your push gateway. Without it, push notifications cannot be delivered with Google services.",
+    "@pushGatewayNotSetBody": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "pushGatewayUrl": "Push gateway URL",
+    "@pushGatewayUrl": {
+        "type": "String",
+        "placeholders": {}
+    },
     "openAppToReadMessages": "Open app to read messages",
     "@openAppToReadMessages": {
         "type": "String",
