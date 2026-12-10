@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,35 @@ Future<void> _setTheme(WidgetTester tester, ThemeMode mode) async {
   await tester.pumpAndSettle();
 }
 
+void _mockSecureStorage(WidgetTester tester) {
+  final store = <String, String>{};
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+    (call) async {
+      final args = call.arguments as Map? ?? {};
+      final key = args['key'] as String?;
+      switch (call.method) {
+        case 'write':
+          store[key!] = args['value'] as String;
+          return null;
+        case 'read':
+          return store[key];
+        case 'delete':
+          store.remove(key);
+          return null;
+        case 'containsKey':
+          return store.containsKey(key);
+        case 'readAll':
+          return Map<String, String>.of(store);
+        case 'deleteAll':
+          store.clear();
+          return null;
+      }
+      return null;
+    },
+  );
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -47,6 +77,7 @@ void main() {
     widgetTester.view.devicePixelRatio = 2;
     addTearDown(widgetTester.view.reset);
 
+    _mockSecureStorage(widgetTester);
     final tester = await widgetTester.startFluffyChatTest();
     await tester.waitFor('Sign in');
     await _shot(widgetTester, '01_intro_light');
