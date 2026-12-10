@@ -4,6 +4,7 @@
 
 import 'package:fluffychat/pages/chat/events/image_bubble.dart';
 import 'package:fluffychat/utils/media_autoplay.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,8 @@ import '../utils/fluffy_chat_tester.dart';
 import 'harness.dart';
 
 const room = 'Test Group 01';
+final hasVideo = PlatformInfos.supportsVideoPlayer;
+int vids(int n) => hasVideo ? n : 0;
 
 Finder get fullImages => find.byWidgetPredicate(
   (w) => w is MxcImage && w.key == const ValueKey('full'),
@@ -57,20 +60,25 @@ void main() {
     auto.unmetered.value = true;
     await mode('always', 'always');
     expect(fullImages, findsNWidgets(2), reason: 'gif + webp play');
-    expect(videos, findsNWidgets(2), reason: 'bridged + regular play');
-    expect(await advancing(widgetTester, videos), isTrue);
+    expect(videos, findsNWidgets(vids(2)), reason: 'bridged + regular play');
+    if (hasVideo) expect(await advancing(widgetTester, videos), isTrue);
     expect(gifBadges, findsNothing);
     await tester.shot('always');
 
     await mode('always', 'never');
     expect(fullImages, findsNWidgets(2));
-    expect(videos, findsOneWidget, reason: 'only the bridged gif video');
-    expect(widgetTester.widget<VideoPlayer>(videos).controller.value.volume, 0);
+    expect(videos, findsNWidgets(vids(1)), reason: 'only the bridged gif');
+    if (hasVideo) {
+      expect(
+        widgetTester.widget<VideoPlayer>(videos).controller.value.volume,
+        0,
+      );
+    }
 
     await mode('never', 'never');
     expect(fullImages, findsNothing);
     expect(videos, findsNothing);
-    expect(gifBadges, findsNWidgets(2), reason: 'gif image + bridged video');
+    expect(gifBadges, findsNWidgets(vids(1) + 1), reason: 'gif (+ bridged)');
     await tester.shot('never');
 
     await widgetTester.tap(gifBadges.first, warnIfMissed: false);
@@ -90,7 +98,7 @@ void main() {
     auto.unmetered.value = true;
     await tester.pumpFor(const Duration(seconds: 6));
     expect(fullImages, findsNWidgets(2));
-    expect(videos, findsNWidgets(2));
+    expect(videos, findsNWidgets(vids(2)));
 
     auto.unmetered.value = true;
     await mode('always', 'always');
@@ -101,7 +109,7 @@ void main() {
     expect(videos, findsNothing, reason: 'reduce motion');
     widgetTester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pumpFor(const Duration(seconds: 6));
-    expect(videos, findsNWidgets(2));
+    expect(videos, findsNWidgets(vids(2)));
 
     await tester.openRoom('Autoplay Perf');
     var maxVideos = 0;
