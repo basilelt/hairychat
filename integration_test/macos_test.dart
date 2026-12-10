@@ -85,7 +85,12 @@ void main() {
     await tester.waitFor('Sign in');
     await _shot(widgetTester, '01_intro_light');
 
-    Future<void> settle() => widgetTester.pump(const Duration(seconds: 1));
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await widgetTester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
     await tester.tapOn('Sign in', pumpAndSettle: false);
     await settle();
     await tester.enterText(
