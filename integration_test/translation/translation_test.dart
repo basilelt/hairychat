@@ -74,7 +74,10 @@ extension on FluffyChatTester {
     });
     FluffyChatApp.router.go('/rooms');
     await waitFor(ChatList, timeout: const Duration(minutes: 1));
-    await initCryptoIdentity();
+    await tester.pump(const Duration(seconds: 3));
+    if (await isVisible('Set Up Crypto Identity')) {
+      await initCryptoIdentity();
+    }
     await skipNoNotificationsDialog();
   }
 
