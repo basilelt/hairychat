@@ -58,21 +58,52 @@ jobs:
 
           if git merge-base --is-ancestor "$UP_SHA" HEAD; then
             echo "Already up to date with upstream $UP_SHA"
-            echo "result=uptodate" >> "$GITHUB_OUTPUT"
+            echo "RESULT=uptodate" >> "$GITHUB_ENV"
             exit 0
           fi
 
           if git merge --no-ff -m "chore: sync upstream ${UP_SHA:0:8}" "$UP_SHA"; then
-            echo "result=merged" >> "$GITHUB_OUTPUT"
-          else
-            git diff --name-only --diff-filter=U > conflicts.txt
+            echo "RESULT=merged" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
+          if grep -vxF -e pubspec.lock -e .github/dependabot.yml "$RUNNER_TEMP/conflicts.txt" | grep -q .; then
             git merge --abort
-            mv conflicts.txt "$RUNNER_TEMP/conflicts.txt"
-            echo "result=conflict" >> "$GITHUB_OUTPUT"
+            echo "RESULT=conflict" >> "$GITHUB_ENV"
+          else
+            echo "RESULT=lockconflict" >> "$GITHUB_ENV"
           fi
 
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        if: env.RESULT == 'lockconflict'
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Auto-resolve lockfile conflicts
+        if: env.RESULT == 'lockconflict'
+        run: |
+          set -euo pipefail
+          if grep -qxF .github/dependabot.yml "$RUNNER_TEMP/conflicts.txt"; then
+            git checkout --ours .github/dependabot.yml
+            git add .github/dependabot.yml
+          fi
+          if grep -qxF pubspec.lock "$RUNNER_TEMP/conflicts.txt"; then
+            git checkout --theirs pubspec.lock
+            if flutter pub get && ! grep -q '^<<<<<<<' pubspec.lock; then
+              git add pubspec.lock
+            else
+              git merge --abort
+              echo "RESULT=conflict" >> "$GITHUB_ENV"
+              echo "pubspec.lock (regeneration failed)" > "$RUNNER_TEMP/conflicts.txt"
+              exit 0
+            fi
+          fi
+          git commit --no-edit
+          echo "RESULT=merged" >> "$GITHUB_ENV"
+
       - name: Push merge
-        if: steps.merge.outputs.result == 'merged'
+        if: env.RESULT == 'merged'
         run: |
           set -euo pipefail
           if ! git push origin HEAD:main 2> "$RUNNER_TEMP/push.err"; then
@@ -86,7 +117,7 @@ jobs:
           fi
 
       - name: Disable newly added upstream workflows
-        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'uptodate'
+        if: env.RESULT == 'merged' || env.RESULT == 'uptodate'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -99,7 +130,7 @@ jobs:
           done
 
       - name: Report conflict
-        if: steps.merge.outputs.result == 'conflict'
+        if: env.RESULT == 'conflict'
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
           UP_SHA: ${{ steps.merge.outputs.up_sha }}
@@ -132,7 +163,7 @@ jobs:
           exit 1
 
       - name: Close conflict issue
-        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'uptodate'
+        if: env.RESULT == 'merged' || env.RESULT == 'uptodate'
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |

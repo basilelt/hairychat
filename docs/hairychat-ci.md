@@ -47,3 +47,11 @@ Free Apple ID limits: apps expire after 7 days (SideStore refreshes them in the 
 ## macOS
 
 The app is ad-hoc signed only. After unzipping: `xattr -dr com.apple.quarantine HairyChat.app`.
+
+## Dependencies
+
+`.github/dependabot.yml` (replaces upstream's; the sync keeps ours on conflict) runs weekly for pub, github-actions, gradle (`/android`), bundler (`/android`, `/ios`, `/macos`) and docker, grouping minor and patch updates per ecosystem. Dependabot PRs run `hairy-ci`.
+
+Bulk upgrade: run the "Hairy upgrade deps" workflow (optionally with `major`), which opens a PR, or locally `flutter pub upgrade --major-versions`. With `SYNC_TOKEN` unset, the repository setting "Allow GitHub Actions to create pull requests" must be on.
+
+Sync lockfile handling: if an upstream merge conflicts only in `pubspec.lock` (and/or `.github/dependabot.yml`), the sync takes upstream's lock, runs `flutter pub get` with the pinned Flutter version so it fits the merged `pubspec.yaml`, and commits the merge. Any other conflict, including `pubspec.yaml`, aborts and opens the issue.
