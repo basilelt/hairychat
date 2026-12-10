@@ -220,43 +220,114 @@ jobs:
           mkdir -p dist
           app=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n1)
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/HairyChat-$VERSION-macos.zip"
+          codesign --verify --deep --strict "$app"
+          hdiutil create -volname HairyChat -srcfolder "$app" -ov -format UDZO "dist/HairyChat-$VERSION-macos.dmg"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.dmg
           if-no-files-found: error
 
   linux:
     needs: meta
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            channel: stable
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            channel: master
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      BUILD_NAME: ${{ needs.meta.outputs.build_name }}
+      BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
+      TARGET_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y curl clang cmake ninja-build pkg-config libgtk-3-dev libblkid-dev liblzma-dev libjsoncpp-dev cmake-data libsecret-1-dev libsecret-1-0 libssl-dev libwebkit2gtk-4.1-dev libpulse-dev libmpv-dev imagemagick xvfb gnome-keyring dbus-x11
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version-file: .fvmrc
+          channel: ${{ matrix.channel }}
+          cache: true
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: flutter pub get
+      - run: flutter build linux --release --target-platform "linux-$TARGET_ARCH" --build-name "$BUILD_NAME"
+      - name: Smoke launch
+        run: |
+          bundle="build/linux/$TARGET_ARCH/release/bundle"
+          dbus-run-session -- sh -c 'echo "" | gnome-keyring-daemon --unlock --components=secrets >/dev/null; exec xvfb-run -a "$1"' sh "$bundle/fluffychat" > launch.log 2>&1 &
+          sleep 25
+          cat launch.log
+          pgrep -x fluffychat
+          pkill -x fluffychat || true
+      - name: Create archives
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          bundle="build/linux/$TARGET_ARCH/release/bundle"
+          tar -czf "dist/HairyChat-$VERSION-linux-$TARGET_ARCH.tar.gz" -C "$bundle/" .
+          ./scripts/package-appimage.sh "$bundle" "$TARGET_ARCH" "dist/HairyChat-$VERSION-linux-$TARGET_ARCH.AppImage"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    needs: meta
+    runs-on: windows-latest
     env:
       VERSION: ${{ needs.meta.outputs.version }}
       BUILD_NAME: ${{ needs.meta.outputs.build_name }}
       BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install -y curl clang cmake ninja-build pkg-config libgtk-3-dev libblkid-dev liblzma-dev libjsoncpp-dev cmake-data libsecret-1-dev libsecret-1-0 librhash1 libssl-dev libwebkit2gtk-4.1-dev libpulse-dev libmpv-dev
+      - name: Install unzip
+        run: choco install unzip --no-progress -y
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version-file: .fvmrc
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: flutter pub get
-      - run: flutter build linux --release --target-platform linux-x64 --build-name "$BUILD_NAME"
-      - name: Create archive
+      - run: flutter build windows --release --build-name "$env:BUILD_NAME"
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Package
+        run: ./scripts/package-windows.ps1
+      - name: Smoke launch
+        shell: pwsh
         run: |
-          mkdir -p dist
-          tar -czf "dist/HairyChat-$VERSION-linux-x64.tar.gz" -C build/linux/x64/release/bundle/ .
+          $p = Start-Process "build\windows\x64\runner\Release\fluffychat.exe" -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) { throw "HairyChat exited early with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id -Force
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build\windows\installer\HairyChat-windows-x64-setup.exe "dist\HairyChat-$env:VERSION-windows-x64-setup.exe"
+          Copy-Item build\windows\installer\fluffychat-windows-x64.zip "dist\HairyChat-$env:VERSION-windows-x64.zip"
+          Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux
-          path: dist/*.tar.gz
+          name: windows
+          path: dist/*
           if-no-files-found: error
 
   release:
     if: needs.meta.outputs.tag != ''
-    needs: [meta, android, ios, macos, linux]
+    needs: [meta, android, ios, macos, linux, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -277,8 +348,9 @@ jobs:
 
           - Android: install the APK matching your device (arm64-v8a for most phones) or the universal one. Push uses UnifiedPush; FCM only if this build bundled it.
           - iOS: sideload the .ipa with SideStore (source in the repository README). The sideload IPA has the share and notification extensions removed. Free Apple ID limits apply: 7 day re-sign, 3 active apps, no push notifications.
-          - macOS: unsigned. After unzipping run xattr -dr com.apple.quarantine on the .app.
-          - Linux: extract the tarball and run the bundled executable.
+          - macOS: ad-hoc signed, not notarized (Apple Silicon only). Open the .dmg or unzip, drag HairyChat.app to Applications, then run xattr -dr com.apple.quarantine /Applications/HairyChat.app. Messages only arrive while the app is running; closing the window keeps it syncing in the background (Settings, Notifications).
+          - Windows: run HairyChat-<version>-windows-x64-setup.exe (per-user, no admin rights; unsigned, so SmartScreen may warn: More info, Run anyway) or unzip the portable zip.
+          - Linux: x64 and arm64 builds. Make the .AppImage executable and run it, or extract the tarball and run the bundled executable. Needs GTK 3 and libsecret on the host.
           NOTES
       - name: Create release
         env:

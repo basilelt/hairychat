@@ -3,8 +3,9 @@
 Workflows (all on GitHub-hosted runners; upstream workflow files are untouched and disabled on the fork):
 
 - `hairy-sync-upstream.yml`: every 6h and on demand, merges `krille-chan/fluffychat` `main` into `main` with a merge commit. On conflict it pushes nothing and opens or updates a single issue "Upstream sync conflict"; the issue is closed by the next clean sync. After each sync it disables any newly added non-`hairy-` workflow.
-- `hairy-ci.yml`: format, analyze, unit tests and debug builds for Android (x64), Linux, macOS and iOS on pull requests and non-main branches. Every app build compiles the on-device translation engine (`packages/hairy_translate/native`, Mozilla's Bergamot) from source through a build hook, which adds roughly 10 to 20 minutes per target architecture; unit tests skip it with `packages/hairy_translate/.skip-native`.
-- `hairy-release.yml`: on a `v*` tag (or manual dispatch) builds Android, iOS, macOS and Linux and publishes a public GitHub release. Tags containing `-` are prereleases. Dispatch with the `tag` input empty only builds artifacts.
+- `hairy-ci.yml`: format, analyze, unit tests and debug builds for Android (x64), Linux, Windows, macOS and iOS on pull requests and non-main branches. Every app build except Windows compiles the on-device translation engine (`packages/hairy_translate/native`, Mozilla's Bergamot) from source through a build hook, which adds roughly 10 to 20 minutes per target architecture; unit tests skip it with `packages/hairy_translate/.skip-native`.
+- `hairy-macos.yml`: on changes under `macos/`, `lib/`, `integration_test/`, builds the ad-hoc-signed macOS app, verifies signature/architectures/icon/zip round trip/launch, builds a .dmg, and runs `integration_test/macos_test.dart` against a native Synapse (`scripts/macos_synapse.sh`), uploading screenshots (`macos-screenshots` artifact).
+- `hairy-release.yml`: on a `v*` tag (or manual dispatch) builds Android, iOS, macOS (Apple Silicon), Windows (installer + zip) and Linux (x64 and arm64: tarball + AppImage) and publishes a public GitHub release. Tags containing `-` are prereleases. Dispatch with the `tag` input empty only builds artifacts.
 - The SideStore source is kept on the `sidestore` branch, updated for stable (non-prerelease) tags only.
 
 SideStore source URL: `https://raw.githubusercontent.com/basilelt/hairychat/sidestore/source.json`
@@ -46,7 +47,9 @@ Free Apple ID limits: apps expire after 7 days (SideStore refreshes them in the 
 
 ## macOS
 
-The app is ad-hoc signed only. After unzipping: `xattr -dr com.apple.quarantine HairyChat.app`.
+The app is ad-hoc signed only (also shipped as a .dmg). After unzipping or installing: `xattr -dr com.apple.quarantine HairyChat.app`.
+
+Notifications: there is no Apple push for an unsigned app, so messages only arrive while HairyChat is running. By default closing the window keeps the app running and syncing (Settings, Notifications, "Keep running when the window is closed"; optional "Launch at login"). Notifications follow the account's push rules, are grouped per room, support quick reply and mark as read, and the dock badge shows the unread notification count.
 
 ## Dependencies
 

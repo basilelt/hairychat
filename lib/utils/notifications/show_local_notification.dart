@@ -6,7 +6,9 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_download_content_extension.dart';
+import 'package:fluffychat/utils/macos_desktop.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:fluffychat/utils/notifications/notification_avatar_extension.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -96,7 +98,9 @@ Future<void> showLocalNotification(
       ? '${client.clientName}_${roomId}_${event.eventId}'.hashCode
       : '${client.clientName}_$roomId'.hashCode;
 
-  final unreadRooms = client.rooms.where((r) => r.isUnreadOrInvited).length;
+  final macosAvatar = PlatformInfos.isMacOS
+      ? await client.getIosNotificationAvatar(avatarUrl).catchError((_) => null)
+      : null;
 
   if (kIsWeb && AppSettings.webNotificationSound.value) _audioPlayer.play();
 
@@ -129,8 +133,17 @@ Future<void> showLocalNotification(
       ),
       windows: WindowsNotificationDetails(timestamp: event.originServerTs),
       macOS: DarwinNotificationDetails(
-        badgeNumber: unreadRooms,
+        presentBadge: false,
         threadIdentifier: '${client.clientName}_$roomId',
+        categoryIdentifier:
+            event.type == EventTypes.Message ||
+                event.type == EventTypes.Encrypted ||
+                event.type == EventTypes.Sticker
+            ? macosMessageCategory
+            : null,
+        attachments: macosAvatar == null
+            ? null
+            : [DarwinNotificationAttachment(macosAvatar, identifier: 'image')],
       ),
       web: WebNotificationDetails(
         renotify: true,

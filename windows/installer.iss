@@ -16,10 +16,10 @@ AppId={{4914EA58-B990-4CA5-BFAA-8EAC9A24F6A5}
 AppName=HairyChat
 AppVersion={#AppVersion}
 AppVerName=HairyChat {#AppVersion}
-AppPublisher=Christian Kußowski
-AppPublisherURL=https://fluffychat.im
-AppSupportURL=https://github.com/krille-chan/fluffychat/issues
-AppUpdatesURL=https://github.com/krille-chan/fluffychat/releases
+AppPublisher=basilelt
+AppPublisherURL=https://github.com/basilelt/hairychat
+AppSupportURL=https://github.com/basilelt/hairychat/issues
+AppUpdatesURL=https://github.com/basilelt/hairychat/releases
 VersionInfoVersion={#AppVersion}
 ; Per-user installation into %LOCALAPPDATA%\Programs, so that neither the
 ; installation nor updates require admin rights.
@@ -34,7 +34,7 @@ SetupIconFile=runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\fluffychat.exe
 LicenseFile=..\LICENSE
 OutputDir=..\build\windows\installer
-OutputBaseFilename=fluffychat-windows-x64-setup
+OutputBaseFilename=HairyChat-windows-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -68,6 +68,11 @@ Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 [Icons]
 Name: "{autoprograms}\HairyChat"; Filename: "{app}\fluffychat.exe"
 Name: "{autodesktop}\HairyChat"; Filename: "{app}\fluffychat.exe"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\matrix"; ValueType: string; ValueData: "URL:Matrix"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\matrix"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\matrix\shell\open\command"; ValueType: string; ValueData: """{app}\fluffychat.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\fluffychat.exe"; Description: "{cm:LaunchProgram,HairyChat}"; Flags: nowait postinstall skipifsilent
