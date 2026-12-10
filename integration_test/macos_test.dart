@@ -38,7 +38,7 @@ Future<void> _setTheme(WidgetTester tester, ThemeMode mode) async {
     tester.element(find.byType(MaterialApp).first),
     listen: false,
   ).setThemeMode(mode);
-  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 2));
 }
 
 void _mockSecureStorage(WidgetTester tester) {
@@ -142,13 +142,13 @@ void main() {
     await _shot(widgetTester, '02_chat_list_light');
 
     FluffyChatApp.router.go('/rooms/settings/notifications');
-    await widgetTester.pumpAndSettle();
+    await widgetTester.pump(const Duration(seconds: 2));
     await _shot(widgetTester, '03_notification_settings_light');
 
     await _setTheme(widgetTester, ThemeMode.dark);
     await _shot(widgetTester, '04_notification_settings_dark');
     FluffyChatApp.router.go('/rooms/settings');
-    await widgetTester.pumpAndSettle();
+    await widgetTester.pump(const Duration(seconds: 2));
     await _shot(widgetTester, '05_settings_dark');
 
     await _setTheme(widgetTester, ThemeMode.system);
