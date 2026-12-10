@@ -331,10 +331,10 @@ class _InlineVideoState extends State<_InlineVideo> {
         await controller.dispose();
         return;
       }
+      if (mounted) setState(() {});
       await controller.setVolume(0);
       await controller.setLooping(true);
       await controller.play();
-      if (mounted) setState(() {});
     } catch (e, s) {
       Logs().d('Unable to autoplay video', e, s);
     }
@@ -350,7 +350,7 @@ class _InlineVideoState extends State<_InlineVideo> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) {
+    if (controller == null || controller.value.size.isEmpty) {
       return const SizedBox.shrink();
     }
     return FittedBox(
