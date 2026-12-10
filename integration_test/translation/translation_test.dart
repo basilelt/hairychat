@@ -138,9 +138,29 @@ extension on FluffyChatTester {
     await waitFor(_rich('translated on device · Deutsch → English'));
 
     final formatted = _rich('Salut alice').last;
-    await tester.longPressAt(tester.getTopLeft(formatted) + const Offset(8, 8));
-    await tester.pumpAndSettle();
-    await shot('05a-formatted-selected');
+    final box = tester.getRect(formatted);
+    final link = tester.getCenter(
+      find.text('ce guide', findRichText: true).last,
+    );
+    final points = {
+      'center': box.center,
+      'top-left': box.topLeft + const Offset(8, 8),
+      'on-link': link,
+    };
+    var opened = false;
+    for (final entry in points.entries) {
+      await tester.longPressAt(entry.value);
+      await tester.pumpAndSettle();
+      final menu = find.byTooltip('Show menu').evaluate().isNotEmpty;
+      // ignore: avoid_print
+      print('LONGPRESS ${entry.key} ${entry.value} opens menu: $menu');
+      await shot('05a-longpress-${entry.key}');
+      if (menu) {
+        opened = true;
+        break;
+      }
+    }
+    expect(opened, isTrue);
     await openMenuAndTap('Translate');
     await waitFor(
       _rich('thank you very much'),
