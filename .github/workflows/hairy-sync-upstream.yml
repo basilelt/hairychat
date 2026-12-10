@@ -1,0 +1,144 @@
+name: Hairy sync upstream
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: hairy-sync-upstream
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_URL: https://github.com/krille-chan/fluffychat.git
+  UPSTREAM_BRANCH: main
+  ISSUE_TITLE: Upstream sync conflict
+
+jobs:
+  sync:
+    if: github.repository != 'krille-chan/fluffychat'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    env:
+      SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+    steps:
+      - name: Select token
+        run: |
+          if [ -n "$SYNC_TOKEN" ]; then
+            echo "::add-mask::$SYNC_TOKEN"
+            echo "TOKEN_KIND=pat" >> "$GITHUB_ENV"
+          else
+            echo "TOKEN_KIND=default" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Merge upstream
+        id: merge
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --no-tags upstream "$UPSTREAM_BRANCH"
+          UP_SHA=$(git rev-parse FETCH_HEAD)
+          echo "up_sha=$UP_SHA" >> "$GITHUB_OUTPUT"
+
+          if git merge-base --is-ancestor "$UP_SHA" HEAD; then
+            echo "Already up to date with upstream $UP_SHA"
+            echo "result=uptodate" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git merge --no-ff -m "chore: sync upstream ${UP_SHA:0:8}" "$UP_SHA"; then
+            echo "result=merged" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > conflicts.txt
+            git merge --abort
+            mv conflicts.txt "$RUNNER_TEMP/conflicts.txt"
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push merge
+        if: steps.merge.outputs.result == 'merged'
+        run: |
+          set -euo pipefail
+          if ! git push origin HEAD:main 2> "$RUNNER_TEMP/push.err"; then
+            cat "$RUNNER_TEMP/push.err"
+            if grep -qi "workflow" "$RUNNER_TEMP/push.err" && [ "$TOKEN_KIND" = "default" ]; then
+              echo "::error title=Sync push rejected::The merge changes files under .github/workflows/ and GITHUB_TOKEN cannot push those. Create the SYNC_TOKEN secret (fine-grained PAT with Contents, Workflows and Issues read/write on this repository only), see docs/hairychat-ci.md."
+            else
+              echo "::error title=Sync push failed::See the log above."
+            fi
+            exit 1
+          fi
+
+      - name: Disable newly added upstream workflows
+        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'uptodate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows" \
+            --jq '.workflows[] | select(.state == "active") | select(.path | startswith(".github/workflows/")) | select(.path | startswith(".github/workflows/hairy-") | not) | "\(.id) \(.path)"' |
+          while read -r id path; do
+            echo "Disabling $path"
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/disable"
+          done
+
+      - name: Report conflict
+        if: steps.merge.outputs.result == 'conflict'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          UP_SHA: ${{ steps.merge.outputs.up_sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo "Merging upstream \`$UPSTREAM_BRANCH\` at \`$UP_SHA\` into \`main\` conflicts in:"
+            echo
+            sed -e "s/^/- \`/" -e "s/\$/\`/" "$RUNNER_TEMP/conflicts.txt"
+            echo
+            echo "Resolve locally:"
+            echo
+            echo '```'
+            echo "git remote add upstream $UPSTREAM_URL"
+            echo "git fetch --no-tags upstream $UPSTREAM_BRANCH"
+            echo "git checkout main && git pull"
+            echo "git merge $UP_SHA"
+            echo '```'
+            echo
+            echo "This issue closes itself after the next clean sync. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$RUNNER_TEMP/body.md"
+          existing=$(gh issue list --state open --search "$ISSUE_TITLE in:title" --json number,title --jq "[.[] | select(.title == \"$ISSUE_TITLE\")][0].number // empty")
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file "$RUNNER_TEMP/body.md"
+            echo "Updated issue #$existing"
+          else
+            gh issue create --title "$ISSUE_TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          echo "::error title=Upstream sync conflict::Conflicts in $(tr '\n' ' ' < "$RUNNER_TEMP/conflicts.txt")"
+          exit 1
+
+      - name: Close conflict issue
+        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'uptodate'
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          gh issue list --state open --search "$ISSUE_TITLE in:title" --json number,title \
+            --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number" |
+          while read -r n; do
+            gh issue close "$n" --comment "Upstream sync succeeded, closing."
+          done
