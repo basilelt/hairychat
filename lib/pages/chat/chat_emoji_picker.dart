@@ -27,13 +27,14 @@ class ChatEmojiPicker extends StatelessWidget {
           ? SizedBox(
               height: MediaQuery.sizeOf(context).height / 2,
               child: DefaultTabController(
-                length: 2,
+                length: 3,
                 child: Column(
                   children: [
                     TabBar(
                       tabs: [
                         Tab(text: L10n.of(context).emojis),
                         Tab(text: L10n.of(context).stickers),
+                        Tab(text: L10n.of(context).hairyCustomEmojis),
                       ],
                     ),
                     Expanded(
@@ -90,6 +91,14 @@ class ChatEmojiPicker extends StatelessWidget {
                               );
                               controller.hideEmojiPicker();
                             },
+                          ),
+                          StickerPickerDialog(
+                            room: controller.room,
+                            usage: ImagePackUsage.emoticon,
+                            onSelected: (_) {},
+                            onItemSelected: (emote) => controller.typeEmoji(
+                              Emoji(':${emote.shortcode}: ', emote.shortcode),
+                            ),
                           ),
                         ],
                       ),

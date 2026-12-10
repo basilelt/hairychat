@@ -19,11 +19,13 @@ class HairyStickerPicker extends StatefulWidget {
   final Room room;
   final ImagePackUsage usage;
   final void Function(ImagePackImageContent) onSelected;
+  final void Function(StickerItem)? onItemSelected;
 
   const HairyStickerPicker({
     required this.room,
     required this.usage,
     required this.onSelected,
+    this.onItemSelected,
     super.key,
   });
 
@@ -43,7 +45,8 @@ class _HairyStickerPickerState extends State<HairyStickerPicker> {
 
   void _select(HairyStickerService service, StickerItem item) {
     if (widget.usage == ImagePackUsage.sticker) service.addRecent(item);
-    widget.onSelected(item.toContent());
+    final cb = widget.onItemSelected;
+    cb == null ? widget.onSelected(item.toContent()) : cb(item);
   }
 
   Future<void> _preview(
