@@ -114,7 +114,6 @@ extension on FluffyChatTester {
     await waitUntilGone('No language models installed yet.');
     await shot('02-settings-installed');
     await goBack();
-    await goBack();
 
     await tapOn('Polyglot');
     await waitFor('Salut tout le monde', timeout: const Duration(seconds: 20));
