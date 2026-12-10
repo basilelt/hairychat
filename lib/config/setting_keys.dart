@@ -42,6 +42,8 @@ enum AppSettings<T> {
   fitDiscordLimit<bool>('chat.hairy.fit_discord_limit', false),
   fitTargetMb<double>('chat.hairy.fit_target_mb', 20.0),
   autoplayImages<bool>('chat.fluffy.autoplay_images', true),
+  autoplayGifs<String>('chat.fluffy.autoplay_gifs', 'always'),
+  autoplayVideos<String>('chat.fluffy.autoplay_videos', 'never'),
   sendTypingNotifications<bool>('chat.fluffy.send_typing_notifications', true),
   sendPublicReadReceipts<bool>('chat.fluffy.send_public_read_receipts', true),
   swipeRightToLeftToReply<bool>('chat.fluffy.swipeRightToLeftToReply', true),
@@ -136,6 +138,11 @@ enum AppSettings<T> {
       if (fontSizeFactor != null) {
         await store.setDouble(AppSettings.fontSizeFactor.key, fontSizeFactor);
       }
+    }
+
+    if (store.getString(AppSettings.autoplayGifs.key) == null &&
+        store.getBool(AppSettings.autoplayImages.key) == false) {
+      await store.setString(AppSettings.autoplayGifs.key, 'never');
     }
 
     if (store.getBool(AppSettings.sendOnEnter.key) == null) {

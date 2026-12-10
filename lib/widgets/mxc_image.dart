@@ -34,6 +34,8 @@ class MxcImage extends StatefulWidget {
   final String? cacheName;
   final Client? client;
   final BorderRadius borderRadius;
+  final int? cacheWidth;
+  final bool paused;
 
   static void clearCache(String cacheName) =>
       _MxcImageState._imageDataCaches.remove(cacheName);
@@ -55,6 +57,8 @@ class MxcImage extends StatefulWidget {
     this.client,
     this.borderRadius = BorderRadius.zero,
     this.cacheName,
+    this.cacheWidth,
+    this.paused = false,
     super.key,
   });
 
@@ -68,6 +72,7 @@ class _MxcImageState extends State<MxcImage> {
       _imageDataCaches[widget.cacheName ?? ''] ??= {};
 
   Uint8List? _imageDataNoCache;
+  bool _hasFrame = false;
 
   Uint8List? get _imageData => widget.cacheKey == null
       ? _imageDataNoCache
@@ -202,7 +207,19 @@ class _MxcImageState extends State<MxcImage> {
                   data,
                   width: widget.width,
                   height: widget.height,
+                  cacheWidth: widget.cacheWidth,
                   fit: widget.fit,
+                  frameBuilder: (context, child, frame, sync) {
+                    if (frame != null && !_hasFrame) {
+                      _hasFrame = true;
+                      if (widget.paused) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) setState(() {});
+                        });
+                      }
+                    }
+                    return child;
+                  },
                   filterQuality: widget.isThumbnail
                       ? FilterQuality.low
                       : FilterQuality.medium,
@@ -213,7 +230,10 @@ class _MxcImageState extends State<MxcImage> {
       duration: FluffyThemes.animationDuration,
       firstChild: ClipRRect(
         borderRadius: widget.borderRadius,
-        child: imageChild,
+        child: TickerMode(
+          enabled: !(widget.paused && _hasFrame),
+          child: imageChild,
+        ),
       ),
       secondChild: _MxcImagePlaceholder(
         width: widget.width,

@@ -232,6 +232,31 @@
         "type": "String",
         "placeholder": {}
     },
+    "autoplayGifs": "Autoplay GIFs",
+    "@autoplayGifs": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayVideos": "Autoplay videos",
+    "@autoplayVideos": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayAlways": "Always",
+    "@autoplayAlways": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayWifiOnly": "Only on Wi-Fi",
+    "@autoplayWifiOnly": {
+        "type": "String",
+        "placeholder": {}
+    },
+    "autoplayNever": "Never",
+    "@autoplayNever": {
+        "type": "String",
+        "placeholder": {}
+    },
     "badServerLoginTypesException": "The homeserver supports the login types:\n{serverVersions}\nBut this app supports only:\n{supportedVersions}",
     "@badServerLoginTypesException": {
         "type": "String",

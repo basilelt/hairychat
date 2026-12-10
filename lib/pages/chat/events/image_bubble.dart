@@ -6,7 +6,9 @@
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/utils/file_description.dart';
+import 'package:fluffychat/utils/media_autoplay.dart';
 import 'package:fluffychat/utils/url_launcher.dart';
+import 'package:fluffychat/widgets/autoplay_visibility.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +16,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../../widgets/blur_hash.dart';
 
-class ImageBubble extends StatelessWidget {
+class ImageBubble extends StatefulWidget {
   final Event event;
   final bool tapToView;
   final BoxFit fit;
@@ -46,15 +48,91 @@ class ImageBubble extends StatelessWidget {
     super.key,
   });
 
+  static const autoplayMaxBytes = 10 * 1024 * 1024;
+
+  @override
+  State<ImageBubble> createState() => _ImageBubbleState();
+}
+
+class _ImageBubbleState extends State<ImageBubble> {
+  bool _active = false;
+  bool _manualPlay = false;
+
+  Event get event => widget.event;
+
+  @override
+  void initState() {
+    super.initState();
+    MediaAutoplay.instance.ensureStarted();
+    MediaAutoplay.instance.unmetered.addListener(_rebuild);
+  }
+
+  @override
+  void dispose() {
+    MediaAutoplay.instance.unmetered.removeListener(_rebuild);
+    super.dispose();
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  AutoplayKind get _kind => event.messageType == MessageTypes.Sticker
+      ? AutoplayKind.still
+      : event.autoplayKind;
+
+  bool get _isAnimatedCandidate =>
+      _kind == AutoplayKind.gifImage ||
+      _kind == AutoplayKind.maybeAnimatedImage;
+
+  bool _wantsFull(BuildContext context) {
+    if (!_isAnimatedCandidate || !_active) return false;
+    if (_manualPlay) return true;
+    final size = event.infoMap.tryGet<int>('size');
+    if (size != null && size > ImageBubble.autoplayMaxBytes) return false;
+    return MediaAutoplay.instance.allowed(
+      MediaAutoplay.instance.gifMode,
+      reduceMotion: MediaQuery.disableAnimationsOf(context),
+    );
+  }
+
+  Widget _thumbnail() => MxcImage(
+    key: const ValueKey('thumbnail'),
+    cacheKey: event.transactionId ?? event.eventId,
+    cacheName: event.room.id,
+    event: event,
+    width: widget.width,
+    height: widget.height,
+    fit: widget.fit,
+    animated: widget.animated,
+    isThumbnail: widget.thumbnailOnly,
+    paused: _isAnimatedCandidate,
+    placeholder: event.messageType == MessageTypes.Sticker
+        ? null
+        : (_) => _ImageBubblePlaceholder(
+            event: event,
+            width: widget.width,
+            height: widget.height,
+            fit: widget.fit,
+          ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final width = widget.width;
+    final height = widget.height;
+    final fit = widget.fit;
+    final onTap = widget.onTap;
+    final wantsFull = _wantsFull(context);
+    final showGifBadge = _kind == AutoplayKind.gifImage && !wantsFull;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
 
     var borderRadius =
-        this.borderRadius ?? BorderRadius.circular(AppConfig.borderRadius);
+        widget.borderRadius ?? BorderRadius.circular(AppConfig.borderRadius);
 
     final fileDescription = event.fileDescription;
-    final textColor = this.textColor;
+    final textColor = widget.textColor;
 
     if (fileDescription != null) {
       borderRadius = borderRadius.copyWith(
@@ -78,41 +156,45 @@ class ImageBubble extends StatelessWidget {
                   : theme.dividerColor,
             ),
           ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: borderRadius,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Hero(
-                  tag: event.eventId,
-                  child: AppSettings.showThumbnailsInTimeline.value
-                      ? MxcImage(
-                          cacheKey: event.transactionId ?? event.eventId,
-                          cacheName: event.room.id,
-                          event: event,
-                          width: width,
-                          height: height,
-                          fit: fit,
-                          animated: animated,
-                          isThumbnail: thumbnailOnly,
-                          placeholder: event.messageType == MessageTypes.Sticker
-                              ? null
-                              : (_) => _ImageBubblePlaceholder(
+          child: AutoplayVisibility(
+            onActiveChanged: (active) {
+              if (_isAnimatedCandidate) setState(() => _active = active);
+            },
+            child: InkWell(
+              onTap: showGifBadge && !_manualPlay && _active
+                  ? () => setState(() => _manualPlay = true)
+                  : onTap,
+              borderRadius: borderRadius,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Hero(
+                    tag: event.eventId,
+                    child: AppSettings.showThumbnailsInTimeline.value
+                        ? wantsFull
+                              ? MxcImage(
+                                  key: const ValueKey('full'),
                                   event: event,
                                   width: width,
                                   height: height,
                                   fit: fit,
-                                ),
-                        )
-                      : _ImageBubblePlaceholder(
-                          event: event,
-                          width: width,
-                          height: height,
-                          fit: fit,
-                        ),
-                ),
-              ],
+                                  animated: true,
+                                  isThumbnail: false,
+                                  cacheWidth: (width * dpr).round(),
+                                  placeholder: (_) => _thumbnail(),
+                                )
+                              : _thumbnail()
+                        : _ImageBubblePlaceholder(
+                            event: event,
+                            width: width,
+                            height: height,
+                            fit: fit,
+                          ),
+                  ),
+                  if (showGifBadge)
+                    const Positioned(left: 8, bottom: 8, child: _GifBadge()),
+                ],
+              ),
             ),
           ),
         ),
@@ -130,10 +212,10 @@ class ImageBubble extends StatelessWidget {
                 ),
                 options: const LinkifyOptions(humanize: false),
                 linkStyle: TextStyle(
-                  color: linkColor,
+                  color: widget.linkColor,
                   fontSize: AppConfig.messageFontSize,
                   decoration: TextDecoration.underline,
-                  decorationColor: linkColor,
+                  decorationColor: widget.linkColor,
                 ),
                 onOpen: (url) => UrlLauncher(context, url.url).launchUrl(),
               ),
@@ -142,6 +224,29 @@ class ImageBubble extends StatelessWidget {
       ],
     );
   }
+}
+
+class _GifBadge extends StatelessWidget {
+  const _GifBadge();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: Colors.black.withAlpha(160),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: Text(
+        'GIF',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    ),
+  );
 }
 
 class _ImageBubblePlaceholder extends StatelessWidget {
