@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
 
@@ -116,7 +117,7 @@ class MediaAutoplay {
       Connectivity().onConnectivityChanged;
 
   void ensureStarted() {
-    if (_sub != null) return;
+    if (_sub != null || !PlatformInfos.isMobile) return;
     _sub = connectivityStream().listen(
       (r) => unmetered.value = isUnmetered(r),
       onError: (_) => unmetered.value = true,
