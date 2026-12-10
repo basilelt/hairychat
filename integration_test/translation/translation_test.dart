@@ -53,7 +53,7 @@ extension on FluffyChatTester {
   }
 
   Future<void> openMenuAndTap(String label) async {
-    await tapOn(find.byTooltip('Show menu'));
+    await tapOn(find.byTooltip('Show menu').last);
     await tapOn(label);
   }
 
