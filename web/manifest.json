@@ -1,6 +1,6 @@
 {
-    "name": "FluffyChat",
-    "short_name": "FluffyChat",
+    "name": "HairyChat",
+    "short_name": "HairyChat",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",

@@ -1,9 +1,9 @@
 {
-  "applicationName": "FluffyChat",
+  "applicationName": "HairyChat",
   "defaultHomeserver": "matrix.org",
   "presetHomeserver": "",
   "welcomeText": "",
-  "privacyUrl": "https://github.com/krille-chan/fluffychat/blob/main/PRIVACY.md",
+  "privacyUrl": "https://basilelt.github.io/hairychat/privacy",
   "audioRecordingNumChannels": 1,
   "audioRecordingAutoGain": true,
   "audioRecordingEchoCancel": false,
