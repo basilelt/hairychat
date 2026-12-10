@@ -176,6 +176,12 @@ Future<void> _flow(WidgetTester tester) async {
   final first = byBody('en_short');
   final sw = Stopwatch()..start();
   await tapTranscribe(first);
+  await tester.pump(const Duration(seconds: 3));
+  _log('service after tap: ${TranscriptionProvider.current}');
+  _log('dialogs: ${find.byType(AlertDialog).evaluate().length}');
+  _log(
+    'snackbars: ${find.byType(SnackBar).evaluate().map((e) => (e.widget as SnackBar).content).toList()}',
+  );
   await until(
     'download dialog',
     () => find

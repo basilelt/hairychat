@@ -41,6 +41,7 @@ let package = Package(
                 "third_party/whisper.cpp/LICENSE",
                 "third_party/opus/COPYING",
                 "hw_decode_android.cpp",
+                "third_party/whisper.cpp/ggml/src/ggml-cpu/arch",
             ],
             publicHeadersPath: "include",
             cSettings: headerPaths.map { .headerSearchPath($0) }

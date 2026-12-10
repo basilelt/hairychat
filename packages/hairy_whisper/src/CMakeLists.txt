@@ -45,17 +45,10 @@ set(GGML_SRC
   ${W}/src/aneforge/whisper-aneforge.cpp
 )
 
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|aarch64|ARM64)")
-  list(APPEND GGML_SRC
-    ${W}/ggml/src/ggml-cpu/arch/arm/quants.c
-    ${W}/ggml/src/ggml-cpu/arch/arm/repack.cpp
-    ${W}/ggml/src/ggml-cpu/arch/arm/cpu-feats.cpp)
-elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64|i[3-6]86|x86)")
-  list(APPEND GGML_SRC
-    ${W}/ggml/src/ggml-cpu/arch/x86/quants.c
-    ${W}/ggml/src/ggml-cpu/arch/x86/repack.cpp
-    ${W}/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp)
-endif()
+list(APPEND GGML_SRC
+  ${S}/hw_arch_quants.c
+  ${S}/hw_arch_repack.cpp
+  ${S}/hw_arch_cpu_feats.cpp)
 
 option(HAIRY_WHISPER_LLAMAFILE "Use the tinyBLAS matmul kernels" ON)
 if(HAIRY_WHISPER_LLAMAFILE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|ARM64|x86_64|amd64|AMD64)")
