@@ -10,7 +10,6 @@ import 'package:fluffychat/pages/chat/sticker_picker/sticker_actions.dart';
 import 'package:fluffychat/pages/settings_emotes/settings_emotes.dart';
 import 'package:fluffychat/pages/sticker_manager/sticker_manager_view.dart';
 import 'package:fluffychat/utils/file_selector.dart';
-import 'package:fluffychat/utils/hairy_server_config.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_catalog.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_logic.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_service.dart';
@@ -24,7 +23,7 @@ import 'package:matrix/matrix.dart';
 
 typedef PickedFile = ({Uint8List bytes, String name});
 
-Future<List<PickedFile>> Function(BuildContext context, bool allowVideo)?
+Future<List<PickedFile>> Function(BuildContext context)?
 hairyFilePickerOverride;
 
 class StickerManagerEntry extends StatelessWidget {
@@ -41,7 +40,7 @@ class StickerManagerEntry extends StatelessWidget {
           ? EmotesSettings(roomId: id)
           : StickerManager(room: room);
     }
-    final rooms = HairyStickerService.of(client).stickerRooms;
+    final rooms = HairyStickerService.of(client).sourceRooms;
     final editable = rooms.where(canEditPacks).toList();
     if (editable.isEmpty) return EmotesSettings(roomId: id);
     return StickerManager(room: editable.first, otherRooms: editable);
@@ -73,10 +72,8 @@ class StickerManagerController extends State<StickerManager> {
   String? uploadLabel;
 
   Client get client => room.client;
-  HairyServerConfig get config => HairyServerConfigProvider.of(client).config;
   bool get canEdit => canEditPacks(room);
-  bool get canReorderPacks =>
-      hairyPackOrderWrites && canEditPacks(room, needOrder: true);
+  bool get canReorderPacks => canEditPacks(room, needOrder: true);
 
   @override
   void initState() {
@@ -327,12 +324,12 @@ class StickerManagerController extends State<StickerManager> {
     }
   }
 
-  Future<List<PickedFile>> _pick({bool allowVideo = false}) async {
+  Future<List<PickedFile>> _pick() async {
     final override = hairyFilePickerOverride;
-    if (override != null) return override(context, allowVideo);
+    if (override != null) return override(context);
     final files = await selectFiles(
       context,
-      type: allowVideo ? FileType.any : FileType.image,
+      type: FileType.image,
       allowMultiple: true,
     );
     return [
@@ -343,8 +340,7 @@ class StickerManagerController extends State<StickerManager> {
   Future<void> addFiles() async {
     final key = currentKey;
     if (key == null) return;
-    final importUrl = config.mediaImportUrl;
-    final files = await _pick(allowVideo: importUrl != null);
+    final files = await _pick();
     if (files.isEmpty || !mounted) return;
     final l10n = L10n.of(context);
     final failures = <String>[];
@@ -355,13 +351,8 @@ class StickerManagerController extends State<StickerManager> {
     });
     for (final (i, f) in files.indexed) {
       try {
-        final ImagePackImageContent image;
-        if (importUrl != null && isVideoName(f.name)) {
-          image = await importVideo(client, importUrl, f.bytes, f.name);
-        } else {
-          final prepared = await prepareImage(f.bytes, f.name);
-          image = await uploadPreparedImage(client, prepared);
-        }
+        final prepared = await prepareImage(f.bytes, f.name);
+        final image = await uploadPreparedImage(client, prepared);
         final c = content(key);
         if (c == null) break;
         final taken = ((c['images'] as Map?)?.keys ?? const []).cast<String>();

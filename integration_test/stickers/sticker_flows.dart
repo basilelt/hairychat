@@ -8,16 +8,21 @@ import 'dart:io';
 import 'package:fluffychat/pages/chat/chat.dart';
 import 'package:fluffychat/pages/chat/sticker_picker_dialog.dart';
 import 'package:fluffychat/pages/sticker_manager/sticker_manager.dart';
+import 'package:fluffychat/pages/sticker_sources/sticker_sources.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_catalog.dart';
+import 'package:fluffychat/utils/hairy_stickers/sticker_logic.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_service.dart';
+import 'package:fluffychat/utils/klipy/klipy_client.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:fluffychat/widgets/theme_builder.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/environment_constants.dart';
 import '../utils/fluffy_chat_tester.dart';
@@ -31,6 +36,16 @@ const roomIdFile = String.fromEnvironment(
 Future<void> stickerFlow(WidgetTester widgetTester) async {
   final tester = await widgetTester.startFluffyChatTest();
   await tester.runStickerFlow();
+}
+
+Future<void> sourcesFlow(WidgetTester widgetTester) async {
+  final tester = await widgetTester.startFluffyChatTest();
+  await tester.runSourcesFlow();
+}
+
+Future<void> gifFlow(WidgetTester widgetTester) async {
+  final tester = await widgetTester.startFluffyChatTest();
+  await tester.runGifFlow();
 }
 
 extension on FluffyChatTester {
@@ -333,7 +348,7 @@ extension on FluffyChatTester {
     final png = base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     );
-    hairyFilePickerOverride = (_, _) async => [
+    hairyFilePickerOverride = (_) async => [
       (bytes: Uint8List.fromList(png), name: 'added_from_file.png'),
     ];
     final countBefore =
@@ -350,5 +365,308 @@ extension on FluffyChatTester {
     final cats = packContent(stickerRoom, 'cats')!;
     expect((cats['images'] as Map).length, countBefore + 1);
     debugPrint('[FLOW] file added, all steps passed');
+  }
+
+  Future<void> runSourcesFlow() async {
+    final stickerRoomId = File(roomIdFile).readAsStringSync().trim();
+    await loginAndOpenGroup();
+    final c = client;
+    final service = HairyStickerService.of(c);
+    bool listed(String type, String roomId) =>
+        ((c.accountData[type]?.content['rooms'] as Map?)?.containsKey(roomId) ??
+        false);
+
+    await waitForCondition('seed room enabled by default', () {
+      return listed('m.image_pack.rooms', stickerRoomId) &&
+          listed('im.ponies.emote_rooms', stickerRoomId);
+    });
+
+    final url = service.catalog.packs.first.items.first.url;
+    final extraId = await c.createRoom(
+      name: 'Extra Stickers ${DateTime.now().millisecondsSinceEpoch}',
+    );
+    await waitForCondition(
+      'extra room joined',
+      () => c.getRoomById(RoomId(extraId)) != null,
+    );
+    await c.setRoomStateWithKey(extraId, 'm.room.image_pack', 'extra', {
+      'pack': {'display_name': 'Extra pack'},
+      'images': {
+        'extra_one': {'url': url.toString(), 'body': 'one'},
+      },
+    });
+    await waitForCondition(
+      'new room discovered and enabled without restart',
+      () =>
+          service.sourceFor(extraId) != null &&
+          listed('m.image_pack.rooms', extraId) &&
+          listed('im.ponies.emote_rooms', extraId) &&
+          service.catalog.packs.any((p) => p.id == '$extraId|extra'),
+    );
+    debugPrint('[FLOW] new room with packs auto-enabled');
+
+    FluffyChatApp.router.go('/rooms/settings/chat/sources');
+    await waitForCondition(
+      'sources screen',
+      () => find.byType(StickerSources).evaluate().isNotEmpty,
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await shot('sources_light');
+
+    await tap(find.byKey(ValueKey('source_room_$extraId')));
+    await waitForCondition(
+      'room disabled in both account data types',
+      () =>
+          !listed('m.image_pack.rooms', extraId) &&
+          !listed('im.ponies.emote_rooms', extraId) &&
+          !service.catalog.packs.any((p) => p.id == '$extraId|extra'),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(
+      listed('m.image_pack.rooms', extraId),
+      false,
+      reason: 'reconcile must not re-enable a room the user turned off',
+    );
+    debugPrint('[FLOW] room turned off and stays off');
+
+    await tap(find.byKey(ValueKey('source_room_$extraId')));
+    await waitForCondition(
+      'room re-enabled',
+      () =>
+          listed('m.image_pack.rooms', extraId) &&
+          service.catalog.packs.any((p) => p.id == '$extraId|extra'),
+    );
+
+    final before = canonicalEncode(
+      c.accountData['m.image_pack.rooms']?.content,
+    );
+    await tap(find.byKey(ValueKey('source_pack_$extraId|extra')));
+    await waitForCondition(
+      'pack opted out locally',
+      () => !service.catalog.packs.any((p) => p.id == '$extraId|extra'),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    expect(
+      canonicalEncode(c.accountData['m.image_pack.rooms']?.content),
+      before,
+      reason: 'pack opt-out must not touch account data',
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getStringList('hairy.packoff.${c.userID}'),
+      contains('$extraId|extra'),
+    );
+    await shot('sources_pack_off_light');
+    await tap(find.byKey(ValueKey('source_pack_$extraId|extra')));
+    await waitForCondition(
+      'pack back on',
+      () => service.catalog.packs.any((p) => p.id == '$extraId|extra'),
+    );
+    debugPrint('[FLOW] local pack opt-out ok');
+
+    final theme = ThemeController.of(
+      tester.element(find.byType(Scaffold).first),
+    );
+    await theme.setThemeMode(ThemeMode.dark);
+    for (var i = 0; i < 16; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await shot('sources_dark');
+    await theme.setThemeMode(ThemeMode.light);
+    debugPrint('[FLOW] sources flow passed');
+  }
+
+  Future<void> runGifFlow() async {
+    final groupId = await loginAndOpenGroup();
+    final c = client;
+    final fake = await FakeKlipy.start();
+    KlipyClient.baseUrl = 'http://127.0.0.1:${fake.port}';
+    await KlipySettings.setApiKey(null);
+
+    await tap(find.byTooltip('Emojis'));
+    await tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('GIFs')),
+    );
+    await waitForCondition(
+      'key prompt',
+      () => find.byKey(const ValueKey('gif_set_key')).evaluate().isNotEmpty,
+    );
+    await shot('gif_no_key_light');
+    await tap(find.byKey(const ValueKey('gif_set_key')));
+    await tester.pump(const Duration(seconds: 1));
+    await type(find.byType(EditableText).last, 'testkey');
+    await tap(find.text('Ok'));
+    final tile = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('gif_t'),
+    );
+    await waitForCondition('trending tiles', () => tile.evaluate().isNotEmpty);
+    expect(fake.requests.any((r) => r.contains('/gifs/trending')), true);
+    expect(
+      fake.requests.every((r) => r.contains('customer_id=')),
+      true,
+      reason: 'every request carries the per-install customer id',
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await shot('gif_tab_light');
+    debugPrint('[FLOW] trending shown');
+
+    await type(find.byKey(const ValueKey('gif_search')), 'cat');
+    final cat = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('gif_cat'),
+    );
+    await waitForCondition('search results', () => cat.evaluate().isNotEmpty);
+    expect(
+      fake.requests.any(
+        (r) => r.contains('/gifs/search') && r.contains('q=cat'),
+      ),
+      true,
+    );
+    expect(fake.requests.every((r) => r.startsWith('/api/v1/testkey/')), true);
+    await tester.pump(const Duration(seconds: 2));
+    await shot('gif_search_light');
+
+    final group = c.getRoomById(RoomId(groupId))!;
+    await tap(cat);
+    await waitForCondition('gif sent as m.image', () {
+      final e = group.lastEvent;
+      return e != null &&
+          e.content['msgtype'] == 'm.image' &&
+          (e.content['body'] as String?)?.startsWith('Cat') == true &&
+          (e.content['info'] as Map?)?['mimetype'] == 'image/gif' &&
+          (e.content['info'] as Map?)?['w'] != null &&
+          (e.content['url'] as String?)?.startsWith('mxc://') == true;
+    });
+    await waitForCondition(
+      'share reported',
+      () => fake.shares.any((s) => s['q'] == 'cat'),
+    );
+    debugPrint('[FLOW] gif sent as standard m.image');
+
+    await tap(find.byTooltip('Emojis'));
+    await tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('GIFs')),
+    );
+    final theme = ThemeController.of(
+      tester.element(find.byType(Scaffold).first),
+    );
+    await theme.setThemeMode(ThemeMode.dark);
+    for (var i = 0; i < 16; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    await shot('gif_tab_dark');
+    await theme.setThemeMode(ThemeMode.light);
+    await KlipySettings.setApiKey(null);
+    await fake.close();
+    debugPrint('[FLOW] gif flow passed');
+  }
+}
+
+class FakeKlipy {
+  final HttpServer server;
+  final requests = <String>[];
+  final shares = <Map<String, Object?>>[];
+  FakeKlipy._(this.server);
+
+  int get port => server.port;
+
+  static Future<FakeKlipy> start() async {
+    final f = FakeKlipy._(
+      await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+    );
+    f.server.listen(f._handle);
+    return f;
+  }
+
+  Future<void> close() => server.close(force: true);
+
+  Uint8List _gif(int seed) {
+    final image = img.Image(width: 240, height: 160);
+    img.fill(
+      image,
+      color: img.ColorRgb8(
+        (seed * 53) % 256,
+        (seed * 97 + 80) % 256,
+        (seed * 29 + 40) % 256,
+      ),
+    );
+    img.drawString(
+      image,
+      'GIF $seed',
+      font: img.arial24,
+      x: 70,
+      y: 60,
+      color: img.ColorRgb8(255, 255, 255),
+    );
+    return Uint8List.fromList(img.encodeGif(image));
+  }
+
+  Map<String, Object?> _item(String slug, int i) {
+    Map<String, Object?> f(String name, int size) => {
+      'url': 'http://127.0.0.1:$port/files/$i-$name.gif',
+      'width': 240,
+      'height': 160,
+      'size': size,
+    };
+    return {
+      'slug': slug,
+      'title': '${slug[0].toUpperCase()}${slug.substring(1)} $i',
+      'file': {
+        'hd': {'gif': f('hd', 100000)},
+        'md': {'gif': f('md', 50000)},
+        'sm': {'gif': f('sm', 20000)},
+        'xs': {'gif': f('xs', 5000)},
+      },
+    };
+  }
+
+  Future<void> _handle(HttpRequest req) async {
+    final path = req.uri.path;
+    if (path.startsWith('/files/')) {
+      final i = int.tryParse(path.split('/').last.split('-').first) ?? 0;
+      req.response
+        ..headers.contentType = ContentType('image', 'gif')
+        ..add(_gif(i));
+      await req.response.close();
+      return;
+    }
+    requests.add(req.uri.toString());
+    if (req.method == 'POST' && path.contains('/gifs/share/')) {
+      final body = jsonDecode(await utf8.decoder.bind(req).join()) as Map;
+      shares.add(body.cast<String, Object?>());
+      req.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode({'result': true}));
+      await req.response.close();
+      return;
+    }
+    final page = int.tryParse(req.uri.queryParameters['page'] ?? '') ?? 1;
+    final q = req.uri.queryParameters['q'];
+    final prefix = path.contains('/gifs/search') ? (q ?? 'x') : 'trending';
+    final items = [
+      for (var i = 0; i < 24; i++)
+        _item(
+          path.contains('/gifs/search') ? 'cat$page$i' : 't$page$i',
+          (page - 1) * 24 + i,
+        ),
+    ];
+    req.response
+      ..headers.contentType = ContentType.json
+      ..write(
+        jsonEncode({
+          'result': true,
+          'data': {
+            'data': items,
+            'current_page': page,
+            'per_page': 24,
+            'has_next': page < 3,
+            'prefix': prefix,
+          },
+        }),
+      );
+    await req.response.close();
   }
 }

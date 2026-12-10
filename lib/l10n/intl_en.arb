@@ -872,7 +872,27 @@
     "hairyReadOnlyPacks": "You cannot edit packs in this room.",
     "hairyPackEnabled": "Use this pack everywhere",
     "hairyCustomEmojis": "Custom emoji",
-    "hairyConvertVideo": "Convert video to sticker",
+    "hairyGifs": "GIFs",
+    "hairyGifSearchHint": "Search KLIPY",
+    "hairyGifNeedsKey": "GIF search is provided by KLIPY. Create an API key at partner.klipy.com and add it here. The key stays on this device and is only sent to api.klipy.com.",
+    "hairyGifOpenPartner": "Open partner.klipy.com",
+    "hairyGifSetKey": "Set API key",
+    "hairyGifKeyTitle": "KLIPY API key",
+    "hairyGifKeySubtitle": "Enables GIF search in the emoji picker",
+    "hairyGifNoResults": "No GIFs found",
+    "hairyGifSendFailed": "Could not send the GIF: {error}",
+    "@hairyGifSendFailed": {
+        "type": "String",
+        "placeholders": {
+            "error": {"type": "String"}
+        }
+    },
+    "hairyStickerSources": "Sticker sources",
+    "hairyStickerSourcesBody": "Rooms that provide stickers and custom emoji",
+    "hairyStickerSourcesEmpty": "None of your rooms has sticker packs yet.",
+    "hairyUseRoomEverywhere": "Use everywhere",
+    "hairyUseRoomEverywhereHint": "Packs from this room can be used in every chat",
+    "hairyManagePacks": "Manage packs",
     "emoteShortcode": "Emote shortcode",
     "@emoteShortcode": {
         "type": "String",

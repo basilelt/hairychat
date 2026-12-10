@@ -160,7 +160,7 @@ Map<String, Set<String>> readRoomsMap(Map<String, Object?>? content) {
 Map<String, Object?>? computeEmoteRooms({
   required Map<String, Object?>? current,
   required Map<String, Set<String>> available,
-  required Map<String, Set<String>> optOut,
+  required Set<String> enabled,
 }) {
   final currentRooms = <String, Object?>{};
   final raw = current?['rooms'];
@@ -176,10 +176,9 @@ Map<String, Object?>? computeEmoteRooms({
   for (final e in available.entries) {
     final prev = currentRooms[e.key];
     final prevMap = prev is Map ? prev : const {};
-    final keep = e.value.difference(optOut[e.key] ?? const {});
-    if (keep.isEmpty) continue;
+    if (!enabled.contains(e.key) || e.value.isEmpty) continue;
     desiredRooms[e.key] = {
-      for (final k in keep.sorted((a, b) => a.compareTo(b)))
+      for (final k in e.value.sorted((a, b) => a.compareTo(b)))
         k: prevMap[k] is Map
             ? Map<String, Object?>.from(prevMap[k] as Map)
             : {},
@@ -192,6 +191,12 @@ Map<String, Object?>? computeEmoteRooms({
   if (current == null && desiredRooms.isEmpty) return null;
   return result;
 }
+
+Set<String> decideEnabledRooms({
+  required Set<String> current,
+  required Set<String> sources,
+  required Set<String> seen,
+}) => {...current.intersection(sources), ...sources.difference(seen)};
 
 String canonicalEncode(Object? v) => jsonEncode(_canon(v));
 
@@ -287,7 +292,7 @@ Map<String, Object?> _images(Map<String, Object?> content) =>
     (content['images'] as Map?)?.cast<String, Object?>() ?? {};
 
 List<String> _storedOrder(Map<String, Object?> content) {
-  final o = (content['pack'] as Map?)?[imageOrderKey];
+  final o = (content['pack'] as Map?)?[imageOrderKey] ?? content[imageOrderKey];
   return o is List ? o.whereType<String>().toList() : const [];
 }
 

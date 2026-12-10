@@ -5,21 +5,23 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fluffychat/utils/hairy_server_config.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_catalog.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_logic.dart';
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const packOptOutType = 'io.github.basilelt.hairychat.pack_optout';
+class StickerSource {
+  final Room room;
+  final List<StickerPackView> packs;
+  final bool enabled;
+  const StickerSource(this.room, this.packs, this.enabled);
+}
 
 class HairyStickerService extends ChangeNotifier {
   final Client client;
-  final HairyServerConfigProvider configProvider;
 
-  HairyStickerService(this.client)
-    : configProvider = HairyServerConfigProvider.of(client);
+  HairyStickerService(this.client);
 
   static final _instances = <Client, HairyStickerService>{};
 
@@ -50,22 +52,41 @@ class HairyStickerService extends ChangeNotifier {
   List<Map<String, Object?>> _recents = [];
   bool _recentsLoaded = false;
 
-  StickerCatalog get catalog => _catalog;
-  HairyServerConfig get config => configProvider.config;
+  List<StickerSource> _sources = const [];
+  Set<String> _hiddenUrls = {};
+  Set<String> _optOut = {};
+  Set<String> _seen = {};
+  bool _localLoaded = false;
 
-  List<Room> get stickerRooms => [
-    for (final id in config.stickerRooms)
-      if (client.getRoomById(RoomId(id)) case final room?)
-        if (room.membership == Membership.join) room,
-  ];
+  StickerCatalog get catalog => _catalog;
+  List<StickerSource> get sources => _sources;
+  List<Room> get sourceRooms => [for (final s in _sources) s.room];
+
+  StickerSource? sourceFor(String roomId) {
+    for (final s in _sources) {
+      if (s.room.id == roomId) return s;
+    }
+    return null;
+  }
+
+  Set<String> get enabledRoomIds {
+    final data =
+        client.accountData[stablePackRoomsType] ??
+        client.accountData[legacyPackRoomsType];
+    return readRoomsMap(data?.content).keys.toSet();
+  }
 
   void _start() {
     if (_started) return;
     _started = true;
-    configProvider.addListener(_onConfig);
     _syncSub = client.onSync.stream.listen(_onSync);
     unawaited(_loadRecents());
-    unawaited(configProvider.start());
+    unawaited(
+      _loadLocal().then((_) {
+        rebuild();
+        _scheduleReconcile();
+      }),
+    );
     rebuild();
     _scheduleReconcile();
   }
@@ -76,8 +97,11 @@ class HairyStickerService extends ChangeNotifier {
     _syncSub?.cancel();
     _syncSub = null;
     _reconcileTimer?.cancel();
-    configProvider.removeListener(_onConfig);
-    configProvider.reset();
+    _localLoaded = false;
+    _optOut = {};
+    _seen = {};
+    _sources = const [];
+    _hiddenUrls = {};
     _recents = [];
     _recentsLoaded = false;
     _legacyCache.clear();
@@ -92,13 +116,7 @@ class HairyStickerService extends ChangeNotifier {
     _loginSub?.cancel();
     _syncSub?.cancel();
     _reconcileTimer?.cancel();
-    configProvider.removeListener(_onConfig);
     super.dispose();
-  }
-
-  void _onConfig() {
-    rebuild();
-    _scheduleReconcile();
   }
 
   static const _packEventTypes = {
@@ -110,50 +128,62 @@ class HairyStickerService extends ChangeNotifier {
   };
 
   void _onSync(SyncUpdate sync) {
-    var catalogDirty = false;
-    var otherDirty = false;
-    final ids = config.stickerRooms.toSet();
+    var dirty = false;
+    final ids = {for (final x in _sources) x.room.id};
     final joins = sync.rooms?.join;
     if (joins != null) {
       for (final e in joins.entries) {
         final events = [...?e.value.state, ...?e.value.timeline?.events];
-        final hit = events.any((ev) => _packEventTypes.contains(ev.type));
-        if (hit) {
-          if (ids.contains(e.key)) catalogDirty = true;
-          otherDirty = true;
-        } else if (ids.contains(e.key) && events.isNotEmpty) {
-          catalogDirty = true;
+        if (events.any((ev) => _packEventTypes.contains(ev.type)) ||
+            (ids.contains(e.key) && events.isNotEmpty)) {
+          dirty = true;
         }
       }
     }
-    if ((sync.rooms?.leave ?? const {}).keys.any(ids.contains)) {
-      catalogDirty = true;
-    }
+    if ((sync.rooms?.leave ?? const {}).keys.any(ids.contains)) dirty = true;
     for (final a in sync.accountData ?? const <BasicEvent>[]) {
       if (a.type == stablePackRoomsType ||
           a.type == legacyPackRoomsType ||
-          a.type == 'im.ponies.user_emotes' ||
-          a.type == packOptOutType) {
+          a.type == 'im.ponies.user_emotes') {
         _lastWritten.remove(a.type);
-        otherDirty = true;
+        dirty = true;
       }
     }
-    if (catalogDirty) {
+    if (dirty) {
       rebuild();
       _scheduleReconcile();
-    } else if (otherDirty) {
-      revision++;
-      _scheduleReconcile();
-      notifyListeners();
     }
   }
 
   void rebuild() {
-    _catalog = buildCatalog(
-      stickerRooms,
-      useOrder: true,
-      isOptedOut: isOptedOut,
-    );
+    final enabled = enabledRoomIds;
+    final rooms =
+        [
+          for (final r in client.rooms)
+            if (r.membership == Membership.join && packStateKeys(r).isNotEmpty)
+              r,
+        ]..sort(
+          (a, b) => a.getLocalizedDisplayname().compareTo(
+            b.getLocalizedDisplayname(),
+          ),
+        );
+    _sources = [
+      for (final r in rooms)
+        StickerSource(r, buildCatalog([r]).packs, enabled.contains(r.id)),
+    ];
+    _catalog = StickerCatalog([
+      for (final s in _sources)
+        if (s.enabled)
+          for (final p in s.packs)
+            if (!isOptedOut(s.room.id, p.stateKey)) p,
+    ]);
+    _hiddenUrls = {
+      for (final s in _sources)
+        if (s.enabled)
+          for (final p in s.packs)
+            if (isOptedOut(s.room.id, p.stateKey))
+              for (final i in p.items) i.url.toString(),
+    };
     revision++;
     notifyListeners();
   }
@@ -163,8 +193,9 @@ class HairyStickerService extends ChangeNotifier {
     final cached = _legacyCache[key];
     if (cached != null && cached.$1 == revision) return cached.$2;
     final known = <Uri>{
-      for (final p in _catalog.packs)
-        for (final i in p.items) i.url,
+      for (final s in _sources)
+        for (final p in s.packs)
+          for (final i in p.items) i.url,
     };
     final out = <StickerPackView>[];
     final sdkPacks = room.getImagePacks(usage);
@@ -208,15 +239,32 @@ class HairyStickerService extends ChangeNotifier {
   Map<String, ImagePackContent> emotePacks(Room room) {
     final cached = _emoteCache[room.id];
     if (cached != null && cached.$1 == revision) return cached.$2;
-    final packs = room.getImagePacks(ImagePackUsage.emoticon);
+    final packs = {
+      for (final e in room.getImagePacks(ImagePackUsage.emoticon).entries)
+        if (e.value.images.isEmpty ||
+            !e.value.images.values.every(
+              (i) => _hiddenUrls.contains(i.url.toString()),
+            ))
+          e.key: e.value,
+    };
     _emoteCache[room.id] = (revision, packs);
     return packs;
   }
 
-  List<StickerPackView> packsFor(Room room, ImagePackUsage usage) => [
-    ..._catalog.forUsage(usage),
-    ...legacyPacks(room, usage),
-  ];
+  List<StickerPackView> packsFor(Room room, ImagePackUsage usage) {
+    final out = [..._catalog.forUsage(usage)];
+    final own = sourceFor(room.id);
+    if (own != null) {
+      final shown = {for (final p in out) p.id};
+      out.addAll(
+        StickerCatalog([
+          for (final p in own.packs)
+            if (!shown.contains(p.id)) p,
+        ]).forUsage(usage),
+      );
+    }
+    return [...out, ...legacyPacks(room, usage)];
+  }
 
   List<StickerItem> searchFor(Room room, String query, ImagePackUsage usage) {
     final q = normalizeSearch(query);
@@ -230,35 +278,50 @@ class HairyStickerService extends ChangeNotifier {
     return out;
   }
 
-  Map<String, Set<String>> get _optOut {
-    final c = client.accountData[packOptOutType]?.content;
-    return readRoomsMap(c);
+  String get _optOutKey => 'hairy.packoff.${client.userID}';
+  String get _seenKey => 'hairy.seen.${client.userID}';
+
+  Future<void> _loadLocal() async {
+    final prefs = await SharedPreferences.getInstance();
+    _optOut = (prefs.getStringList(_optOutKey) ?? const []).toSet();
+    _seen = (prefs.getStringList(_seenKey) ?? const []).toSet();
+    _localLoaded = true;
   }
 
   bool isOptedOut(String roomId, String stateKey) =>
-      _optOut[roomId]?.contains(stateKey) ?? false;
+      _optOut.contains('$roomId|$stateKey');
 
   Future<void> setPackEnabled(
     String roomId,
     String stateKey,
     bool enabled,
   ) async {
-    final current = _optOut;
-    final set = {...?current[roomId]};
+    final id = '$roomId|$stateKey';
     if (enabled) {
-      set.remove(stateKey);
+      _optOut.remove(id);
     } else {
-      set.add(stateKey);
+      _optOut.add(id);
     }
-    current[roomId] = set;
-    await client.setAccountData(client.userID!, packOptOutType, {
-      'rooms': {
-        for (final e in current.entries)
-          if (e.value.isNotEmpty) e.key: {for (final k in e.value) k: {}},
-      },
-    });
-    _lastWritten.clear();
-    await reconcileSubscription();
+    rebuild();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_optOutKey, _optOut.toList());
+  }
+
+  Future<void> setRoomEnabled(String roomId, bool enabled) async {
+    final next = {...enabledRoomIds};
+    if (enabled) {
+      next.add(roomId);
+    } else {
+      next.remove(roomId);
+    }
+    _seen.add(roomId);
+    await _persistSeen();
+    await _writeEnabled(next);
+  }
+
+  Future<void> _persistSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_seenKey, _seen.toList());
   }
 
   void _scheduleReconcile() {
@@ -270,16 +333,24 @@ class HairyStickerService extends ChangeNotifier {
   }
 
   Future<void> reconcileSubscription() async {
-    if (!client.isLogged() || client.prevBatch == null) return;
-    final cfg = HairyServerConfigProvider.peek(client);
-    if (cfg == null || cfg.stickerRooms.isEmpty) return;
-    final available = <String, Set<String>>{};
-    for (final room in stickerRooms) {
-      final keys = packStateKeys(room);
-      if (keys.isNotEmpty) available[room.id] = keys;
-    }
-    if (available.isEmpty) return;
-    final optOut = _optOut;
+    if (!client.isLogged() || client.prevBatch == null || !_localLoaded) return;
+    final sourceIds = {for (final s in _sources) s.room.id};
+    if (sourceIds.isEmpty) return;
+    final enabled = decideEnabledRooms(
+      current: enabledRoomIds,
+      sources: sourceIds,
+      seen: _seen,
+    );
+    final grown = !_seen.containsAll(sourceIds);
+    _seen.addAll(sourceIds);
+    if (grown) await _persistSeen();
+    await _writeEnabled(enabled);
+  }
+
+  Future<void> _writeEnabled(Set<String> enabled) async {
+    final available = {
+      for (final s in _sources) s.room.id: packStateKeys(s.room),
+    };
     final source =
         client.accountData[stablePackRoomsType] ??
         client.accountData[legacyPackRoomsType];
@@ -291,7 +362,7 @@ class HairyStickerService extends ChangeNotifier {
       final desired = computeEmoteRooms(
         current: current,
         available: available,
-        optOut: optOut,
+        enabled: enabled,
       );
       if (desired == null) continue;
       final encoded = jsonEncode(desired);

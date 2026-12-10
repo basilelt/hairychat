@@ -50,9 +50,10 @@ void main() {
     await tester.waitForCondition(
       'catalog follows order',
       () =>
-          HairyStickerService.of(
-            c,
-          ).catalog.packs.map((p) => p.stateKey).join(',') ==
+          HairyStickerService.of(c).catalog.packs
+              .where((p) => p.roomId == roomId)
+              .map((p) => p.stateKey)
+              .join(',') ==
           expected.join(','),
     );
     debugPrint('[FLOW] pack order persisted and applied: $expected');

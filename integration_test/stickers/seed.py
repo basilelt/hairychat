@@ -109,8 +109,6 @@ state = call("GET", f"/_matrix/client/v3/rooms/{urllib.parse.quote(room)}/state/
 keys = list(state["images"].keys())
 print("order preserved (reverse insertion):", keys[0].startswith("cats_149"))
 
-with open(os.path.join(OUT, "config.json"), "w") as f:
-    json.dump({"io.github.basilelt.hairychat": {"sticker_rooms": [room]}}, f)
 with open(os.path.join(OUT, "room_id"), "w") as f:
     f.write(room)
 print("room", room, "uploaded", uploaded)

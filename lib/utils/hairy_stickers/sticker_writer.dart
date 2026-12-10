@@ -2,13 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:convert';
-
-import 'package:fluffychat/utils/hairy_server_config.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_catalog.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_logic.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:matrix/matrix.dart';
 import 'package:mime/mime.dart';
@@ -88,7 +84,6 @@ class StickerWriter {
   }
 
   Future<void> writeOrder(List<String> order) async {
-    if (!hairyPackOrderWrites) return;
     await client.setRoomStateWithKey(room.id, packOrderEventType, '', {
       'order': order,
     });
@@ -181,31 +176,4 @@ Future<ImagePackImageContent> uploadPreparedImage(
     contentType: image.mimeType,
   );
   return ImagePackImageContent(url: uri, info: image.info);
-}
-
-bool isVideoName(String name) {
-  final m = lookupMimeType(name) ?? '';
-  return m.startsWith('video/');
-}
-
-Future<ImagePackImageContent> importVideo(
-  Client client,
-  String importUrl,
-  Uint8List bytes,
-  String name,
-) async {
-  final token = await client.requestOpenIdToken(client.userID!, {});
-  final request = http.MultipartRequest('POST', Uri.parse(importUrl))
-    ..fields['openid'] = jsonEncode(token.toJson())
-    ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: name));
-  final response = await http.Response.fromStream(await request.send());
-  if (response.statusCode != 200) {
-    throw UploadRejectedException('import_failed_${response.statusCode}');
-  }
-  final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map;
-  return ImagePackImageContent(
-    url: Uri.parse(json['url'] as String),
-    body: json['body'] as String?,
-    info: (json['info'] as Map?)?.cast<String, Object?>(),
-  );
 }

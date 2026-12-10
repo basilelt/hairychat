@@ -5,8 +5,8 @@
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/sticker_picker/sticker_thumb.dart';
 import 'package:fluffychat/pages/sticker_manager/sticker_manager.dart';
-import 'package:fluffychat/utils/hairy_server_config.dart';
 import 'package:fluffychat/widgets/avatar.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -51,6 +51,8 @@ class StickerManagerView extends StatelessWidget {
               switch (v) {
                 case 'reorder':
                   _reorderDialog(context);
+                case 'sources':
+                  context.go('/rooms/settings/chat/sources');
                 case 'legacy':
                   c.openLegacy();
               }
@@ -61,6 +63,10 @@ class StickerManagerView extends StatelessWidget {
                   value: 'reorder',
                   child: Text(l10n.hairyReorderPacks),
                 ),
+              PopupMenuItem(
+                value: 'sources',
+                child: Text(l10n.hairyStickerSources),
+              ),
               PopupMenuItem(value: 'legacy', child: Text(l10n.exportEmotePack)),
             ],
           ),
@@ -295,17 +301,13 @@ class _Header extends StatelessWidget {
               onSelectionChanged: (v) => c.setUsage(v.first),
             ),
           ],
-          if (hairyPackOrderWrites &&
-              HairyServerConfigProvider.of(
-                c.client,
-              ).config.stickerRooms.contains(c.room.id))
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Switch(value: c.packEnabled, onChanged: c.setPackEnabled),
-                Text(l10n.hairyPackEnabled),
-              ],
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Switch(value: c.packEnabled, onChanged: c.setPackEnabled),
+              Text(l10n.hairyPackEnabled),
+            ],
+          ),
         ],
       ),
     );
@@ -377,7 +379,7 @@ class _Tile extends StatelessWidget {
       onTap: c.selectMode ? () => c.toggleSelected(code) : null,
       child: body(false),
     );
-    if (!c.canEdit || c.selectMode || !hairyPackOrderWrites) return tile;
+    if (!c.canEdit || c.selectMode) return tile;
     return DragTarget<String>(
       onWillAcceptWithDetails: (d) => d.data != code,
       onAcceptWithDetails: (d) => c.reorderCode(d.data, code),

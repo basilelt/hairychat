@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:fluffychat/utils/hairy_server_config.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_logic.dart';
+import 'package:fluffychat/utils/klipy/klipy_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
 void main() {
+  klipyTests();
   canonicalEncodeTests();
   contentOpsTests();
   group('size cap', () {
@@ -133,7 +134,7 @@ void main() {
         available: {
           '!st:s': {'a', 'b'},
         },
-        optOut: {},
+        enabled: {'!st:s'},
       )!;
       final rooms = result['rooms'] as Map;
       expect(rooms['!other:s'], {'k': {}});
@@ -155,53 +156,49 @@ void main() {
           available: {
             '!st:s': {'b', 'a'},
           },
-          optOut: {},
+          enabled: {'!st:s'},
         ),
         isNull,
       );
     });
 
-    test('opt-out is honoured and removes stale and opted-out packs', () {
+    test('disabled room is removed, stale packs are dropped', () {
       final result = computeEmoteRooms(
         current: {
           'rooms': {
             '!st:s': {'a': {}, 'gone': {}},
+            '!off:s': {'x': {}},
+            '!unmanaged:s': {'y': {}},
           },
         },
         available: {
           '!st:s': {'a', 'b'},
+          '!off:s': {'x'},
         },
-        optOut: {
-          '!st:s': {'a'},
-        },
+        enabled: {'!st:s'},
       )!;
       expect(result['rooms'], {
-        '!st:s': {'b': {}},
+        '!st:s': {'a': {}, 'b': {}},
+        '!unmanaged:s': {'y': {}},
       });
     });
 
     test('nothing to subscribe and no data writes nothing', () {
       expect(
-        computeEmoteRooms(current: null, available: {}, optOut: {}),
+        computeEmoteRooms(current: null, available: {}, enabled: {}),
         isNull,
       );
     });
 
-    test('room fully opted out is dropped', () {
-      final result = computeEmoteRooms(
-        current: {
-          'rooms': {
-            '!st:s': {'a': {}},
-          },
-        },
-        available: {
-          '!st:s': {'a'},
-        },
-        optOut: {
-          '!st:s': {'a'},
-        },
-      )!;
-      expect(result['rooms'], isEmpty);
+    test('new source rooms are enabled by default, user choice is kept', () {
+      expect(
+        decideEnabledRooms(
+          current: {'!on:s', '!gone:s'},
+          sources: {'!on:s', '!off:s', '!new:s'},
+          seen: {'!on:s', '!off:s'},
+        ),
+        {'!on:s', '!new:s'},
+      );
     });
   });
 
@@ -321,26 +318,6 @@ void main() {
       expect(isAnimatedImage(anim.sublist(0, 30)), false);
     });
   });
-
-  group('server config', () {
-    test('parses optional keys', () {
-      final c = HairyServerConfig.fromWellKnown({
-        hairyWellKnownKey: {
-          'sticker_rooms': ['!a:s', 3],
-          'push_gateway_url': 'https://g/notify',
-        },
-      });
-      expect(c.stickerRooms, ['!a:s']);
-      expect(c.pushGatewayUrl, 'https://g/notify');
-      expect(c.mediaImportUrl, isNull);
-    });
-
-    test('absent key yields empty config', () {
-      final c = HairyServerConfig.fromWellKnown({'m.homeserver': {}});
-      expect(c.stickerRooms, isEmpty);
-      expect(c, const HairyServerConfig());
-    });
-  });
 }
 
 void contentOpsTests() {
@@ -416,5 +393,71 @@ void canonicalEncodeTests() {
         'b': 1,
       }),
     );
+  });
+}
+
+void klipyTests() {
+  Map<String, Object?> file(String url, int size) => {
+    'url': url,
+    'width': 100,
+    'height': 80,
+    'size': size,
+  };
+
+  Map<String, Object?> item(String slug, {int mdGif = 1000}) => {
+    'slug': slug,
+    'title': 'T $slug',
+    'file': {
+      'hd': {'gif': file('https://c/hd.gif', 9000000)},
+      'md': {
+        'gif': file('https://c/md.gif', mdGif),
+        'webp': file('https://c/md.webp', 500),
+      },
+      'sm': {'webp': file('https://c/sm.webp', 100)},
+    },
+  };
+
+  group('klipy', () {
+    test('parses preview and send variants', () {
+      final page = parseKlipyPage({
+        'result': true,
+        'data': {
+          'data': [
+            item('a'),
+            {'nonsense': 1},
+          ],
+          'has_next': true,
+        },
+      });
+      expect(page.items.length, 1);
+      expect(page.hasNext, true);
+      final g = page.items.single;
+      expect(g.slug, 'a');
+      expect(g.title, 'T a');
+      expect(g.preview.url.toString(), 'https://c/sm.webp');
+      expect(g.send.url.toString(), 'https://c/md.gif');
+      expect(g.send.mimeType, 'image/gif');
+    });
+
+    test('oversized gif falls back to a smaller format', () {
+      final g = parseKlipyItem(item('b', mdGif: 6 * 1024 * 1024))!;
+      expect(g.send.url.toString(), 'https://c/md.webp');
+    });
+
+    test('has_next falls back to page fullness', () {
+      expect(
+        parseKlipyPage({
+          'data': {'data': []},
+        }).hasNext,
+        false,
+      );
+      expect(
+        parseKlipyPage({
+          'data': {'data': List.generate(klipyPerPage, (i) => item('s$i'))},
+        }).hasNext,
+        true,
+      );
+      expect(parseKlipyPage('garbage').items, isEmpty);
+    });
   });
 }
