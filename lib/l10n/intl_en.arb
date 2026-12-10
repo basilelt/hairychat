@@ -2964,5 +2964,92 @@
                 "type": "String"
             }
         }
+    },
+    "fitDiscordLimit": "Fit files to Discord's free limit",
+    "fitDiscordLimitDescription": "Re-encode images and videos above the target size before sending, so rooms bridged to Discord accept them.",
+    "fitTargetSize": "Target size",
+    "fitTargetSizeMb": "{size} MB",
+    "@fitTargetSizeMb": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitTargetSizeDescription": "Discord's free upload limit is 20 MiB per file. Enter the size in MB.",
+    "fitInvalidSize": "Enter a size between 1 and 500 MB",
+    "fitCompressTo": "Compress to {size}",
+    "@fitCompressTo": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitSizeEstimate": "{original}, about {estimate} after compression",
+    "@fitSizeEstimate": {
+        "type": "String",
+        "placeholders": {
+            "original": {
+                "type": "String"
+            },
+            "estimate": {
+                "type": "String"
+            }
+        }
+    },
+    "fitSizeWithinLimit": "{original}, already within the limit",
+    "@fitSizeWithinLimit": {
+        "type": "String",
+        "placeholders": {
+            "original": {
+                "type": "String"
+            }
+        }
+    },
+    "fitVideoTooLongTitle": "Video too long for this size",
+    "fitVideoTooLongBody": "Fitting this video into {size} leaves very little quality. Send it compressed anyway?",
+    "@fitVideoTooLongBody": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitCompressingTo": "Compressing to {size}...",
+    "@fitCompressingTo": {
+        "type": "String",
+        "placeholders": {
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitCouldNotFit": "{name} could not be reduced below {size} and was sent unchanged.",
+    "@fitCouldNotFit": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
+    },
+    "fitStillTooBig": "{name} is still above {size} after compression.",
+    "@fitStillTooBig": {
+        "type": "String",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "size": {
+                "type": "String"
+            }
+        }
     }
 }

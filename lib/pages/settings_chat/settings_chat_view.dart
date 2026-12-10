@@ -9,7 +9,9 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/gif_picker/gif_picker.dart';
 import 'package:fluffychat/utils/adaptive_bottom_sheet.dart';
+import 'package:fluffychat/utils/media_fit/fit_math.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/settings_switch_list_tile.dart';
 import 'package:go_router/go_router.dart';
@@ -71,6 +73,49 @@ class SettingsChatView extends StatelessWidget {
                 title: L10n.of(context).showThumbnailsInTimeline,
                 setting: AppSettings.showThumbnailsInTimeline,
               ),
+              SettingsSwitchListTile.adaptive(
+                key: const ValueKey('settings_fit_discord_limit'),
+                title: L10n.of(context).fitDiscordLimit,
+                subtitle: L10n.of(context).fitDiscordLimitDescription,
+                setting: AppSettings.fitDiscordLimit,
+                onChanged: (_) => controller.updateState(),
+              ),
+              if (AppSettings.fitDiscordLimit.value)
+                ListTile(
+                  key: const ValueKey('settings_fit_target_size'),
+                  title: Text(L10n.of(context).fitTargetSize),
+                  trailing: Text(
+                    L10n.of(
+                      context,
+                    ).fitTargetSizeMb(formatMb(AppSettings.fitTargetMb.value)),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  onTap: () async {
+                    final l10n = L10n.of(context);
+                    final input = await showTextInputDialog(
+                      context: context,
+                      title: l10n.fitTargetSize,
+                      message: l10n.fitTargetSizeDescription,
+                      initialText: formatMb(AppSettings.fitTargetMb.value),
+                      suffixText: 'MB',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: (input) {
+                        final v = double.tryParse(input.replaceAll(',', '.'));
+                        return v == null || v < 1 || v > 500
+                            ? l10n.fitInvalidSize
+                            : null;
+                      },
+                    );
+                    final value = double.tryParse(
+                      input?.replaceAll(',', '.') ?? '',
+                    );
+                    if (value == null) return;
+                    await AppSettings.fitTargetMb.setItem(value);
+                    controller.updateState();
+                  },
+                ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context).doubleTapToReact,
                 subtitle: L10n.of(context).doubleTapToReactDescription,
