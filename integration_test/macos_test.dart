@@ -16,7 +16,9 @@ import 'flows/chat_flows.dart';
 import 'utils/fluffy_chat_tester.dart';
 
 Future<void> _shot(WidgetTester tester, String name) async {
-  await tester.pumpAndSettle();
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 400));
+  }
   final renderView = tester.binding.renderViews.first;
   final layer = renderView.debugLayer! as OffsetLayer;
   final pixelRatio = tester.view.devicePixelRatio;
