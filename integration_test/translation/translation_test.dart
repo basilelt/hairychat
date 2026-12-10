@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/intro/intro_page.dart';
+import 'package:fluffychat/translation/translation_settings_page.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -86,13 +87,30 @@ extension on FluffyChatTester {
     await tapOn(Key('accounts_and_settings_buttons'));
     await tapOn('Settings');
     await tapOn('Translation');
-    await waitFor(_rich('From Français'), timeout: const Duration(minutes: 1));
+    await waitFor('Available languages', timeout: const Duration(minutes: 1));
     await shot('01-settings-before');
 
+    final scrollable = find
+        .descendant(
+          of: find.byType(TranslationSettingsPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     for (final lang in ['Français', 'Español', 'Deutsch']) {
+      await tester.scrollUntilVisible(
+        _rich('From $lang'),
+        300,
+        scrollable: scrollable,
+      );
       await tapOn(_rich('From $lang'), pumpAndSettle: false);
       await waitFor('$lang → English', timeout: const Duration(minutes: 5));
     }
+    await tester.scrollUntilVisible(
+      find.text('Installed languages'),
+      -300,
+      scrollable: scrollable,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
     await waitUntilGone('No language models installed yet.');
     await shot('02-settings-installed');
     await goBack();
