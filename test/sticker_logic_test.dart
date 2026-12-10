@@ -212,6 +212,44 @@ void main() {
       },
     );
 
+    test('rooms listed only in the legacy type count as enabled', () {
+      final enabled = enabledRoomsUnion(null, {
+        'rooms': {
+          '!st:s': {'a': {}},
+        },
+      });
+      expect(enabled, {'!st:s'});
+      expect(
+        enabledRoomsUnion(
+          {'rooms': <String, Object?>{}},
+          {
+            'rooms': {
+              '!st:s': {'a': {}},
+            },
+          },
+        ),
+        {'!st:s'},
+      );
+      expect(
+        decideEnabledRooms(
+          current: enabled,
+          sources: {'!st:s'},
+          seen: {'!st:s'},
+        ),
+        {'!st:s'},
+      );
+      final stable = computeEmoteRooms(
+        current: null,
+        available: {
+          '!st:s': {'a'},
+        },
+        enabled: enabled,
+      )!;
+      expect(stable['rooms'], {
+        '!st:s': {'a': {}},
+      });
+    });
+
     test('new source rooms are enabled by default, user choice is kept', () {
       expect(
         decideEnabledRooms(

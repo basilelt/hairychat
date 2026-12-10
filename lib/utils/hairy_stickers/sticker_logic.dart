@@ -192,6 +192,11 @@ Map<String, Object?>? computeEmoteRooms({
   return result;
 }
 
+Set<String> enabledRoomsUnion(
+  Map<String, Object?>? stable,
+  Map<String, Object?>? legacy,
+) => {...readRoomsMap(stable).keys, ...readRoomsMap(legacy).keys};
+
 Set<String> decideEnabledRooms({
   required Set<String> current,
   required Set<String> sources,

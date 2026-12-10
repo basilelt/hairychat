@@ -71,10 +71,10 @@ class HairyStickerService extends ChangeNotifier {
   }
 
   Set<String> get enabledRoomIds {
-    final data =
-        client.accountData[stablePackRoomsType] ??
-        client.accountData[legacyPackRoomsType];
-    return readRoomsMap(data?.content).keys.toSet();
+    return enabledRoomsUnion(
+      client.accountData[stablePackRoomsType]?.content,
+      client.accountData[legacyPackRoomsType]?.content,
+    );
   }
 
   void _start() {
@@ -343,6 +343,7 @@ class HairyStickerService extends ChangeNotifier {
       _seen = sourceIds;
       _seenInitialized = true;
       await _persistSeen();
+      await _writeEnabled(enabledRoomIds);
       return;
     }
     if (sourceIds.isEmpty) return;
