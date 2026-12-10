@@ -8,6 +8,7 @@ import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/navi_rail_item.dart';
 import 'package:fluffychat/pages/chat_list/start_chat_fab.dart';
+import 'package:fluffychat/pages/space_mute/space_mute_ui.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
@@ -98,23 +99,32 @@ class SpacesNavigationRail extends StatelessWidget {
                           toolTip: displayname,
                           isSelected: activeSpaceId == space.id,
                           onTap: () => onGoToSpaceId(allSpaces[i].id),
+                          onContextMenu: (position) =>
+                              showSpaceNotificationMenu(
+                                context,
+                                space,
+                                position,
+                              ),
                           unreadBadgeFilter: (room) =>
                               spaceChildrenIds.contains(room.id),
-                          icon: Avatar(
-                            mxContent: allSpaces[i].avatar,
-                            name: displayname,
-                            //size: 36,
-                            shapeBorder: RoundedSuperellipseBorder(
-                              side: BorderSide(
-                                width: 1,
-                                color: Theme.of(context).dividerColor,
+                          icon: SpaceMutedBadge(
+                            space: space,
+                            child: Avatar(
+                              mxContent: allSpaces[i].avatar,
+                              name: displayname,
+                              //size: 36,
+                              shapeBorder: RoundedSuperellipseBorder(
+                                side: BorderSide(
+                                  width: 1,
+                                  color: Theme.of(context).dividerColor,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  AppConfig.spaceBorderRadius,
+                                ),
                               ),
                               borderRadius: BorderRadius.circular(
                                 AppConfig.spaceBorderRadius,
                               ),
-                            ),
-                            borderRadius: BorderRadius.circular(
-                              AppConfig.spaceBorderRadius,
                             ),
                           ),
                         );

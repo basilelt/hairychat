@@ -19,6 +19,7 @@ class NaviRailItem extends StatelessWidget {
   final Widget icon;
   final Widget? selectedIcon;
   final bool Function(Room)? unreadBadgeFilter;
+  final void Function(Offset globalPosition)? onContextMenu;
 
   const NaviRailItem({
     required this.toolTip,
@@ -27,6 +28,7 @@ class NaviRailItem extends StatelessWidget {
     required this.icon,
     this.selectedIcon,
     this.unreadBadgeFilter,
+    this.onContextMenu,
     super.key,
   });
   @override
@@ -79,6 +81,20 @@ class NaviRailItem extends StatelessWidget {
                       child: InkWell(
                         borderRadius: borderRadius,
                         onTap: onTap,
+                        onLongPress: onContextMenu == null
+                            ? null
+                            : () {
+                                final box =
+                                    context.findRenderObject() as RenderBox;
+                                onContextMenu!(
+                                  box.localToGlobal(
+                                    box.size.center(Offset.zero),
+                                  ),
+                                );
+                              },
+                        onSecondaryTapDown: onContextMenu == null
+                            ? null
+                            : (d) => onContextMenu!(d.globalPosition),
                         child: unreadBadgeFilter == null
                             ? icon
                             : UnreadRoomsBadge(
