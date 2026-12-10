@@ -139,7 +139,7 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   );
 }
 
-Future<String> _getDatabaseDirectory() async {
+Future<String> getDatabaseDirectory() async {
   if (PlatformInfos.isIOS) {
     final containerPath = await PathProviderFoundation().getContainerPath(
       appGroupIdentifier: 'group.io.github.basilelt.hairychat',
@@ -157,7 +157,7 @@ Future<String> _getDatabaseDirectory() async {
 }
 
 Future<String> _getDatabasePath(String clientName) async {
-  final databaseDirectory = await _getDatabaseDirectory();
+  final databaseDirectory = await getDatabaseDirectory();
 
   return join(databaseDirectory, '$clientName.sqlite');
 }
