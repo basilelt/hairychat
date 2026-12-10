@@ -146,9 +146,11 @@ void main() {
 
     await widgetTester.binding.setSurfaceSize(const Size(1280, 1600));
     final c = tester.client;
+    final encName =
+        'Autoplay Encrypted ${DateTime.now().millisecondsSinceEpoch}';
     final encId = RoomId(
       await c.createRoom(
-        name: 'Autoplay Encrypted',
+        name: encName,
         preset: CreateRoomPreset.privateChat,
         initialState: [
           StateEvent(
@@ -178,7 +180,7 @@ void main() {
         mimeType: 'video/mp4',
       ),
     );
-    await tester.openRoom('Autoplay Encrypted');
+    await tester.openRoom(encName);
     await tester.waitForCondition(
       'encrypted gif plays',
       () => fullImages.evaluate().length == 1,
