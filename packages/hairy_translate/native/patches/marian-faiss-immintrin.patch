@@ -1,0 +1,14 @@
+diff --git a/inference/marian-fork/src/3rd_party/faiss/VectorTransform.cpp b/inference/marian-fork/src/3rd_party/faiss/VectorTransform.cpp
+--- a/inference/marian-fork/src/3rd_party/faiss/VectorTransform.cpp
++++ b/inference/marian-fork/src/3rd_party/faiss/VectorTransform.cpp
+@@ -15,6 +15,10 @@
+ #include <memory>
+ 
+ #include <faiss/utils/random.h>
++#ifdef __SSE__
++#include <immintrin.h>
++#endif
++
+ #include "common/logging.h"
+ 
+ using namespace faiss;
