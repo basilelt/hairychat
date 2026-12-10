@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:io';
+
 import 'package:fluffychat/pages/chat/events/image_bubble.dart';
 import 'package:fluffychat/utils/media_autoplay.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -9,6 +11,7 @@ import 'package:fluffychat/widgets/mxc_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:video_player/video_player.dart';
 
 import '../utils/fluffy_chat_tester.dart';
@@ -133,5 +136,45 @@ void main() {
     }
     debugPrint('[AUTOPLAY] max concurrent VideoPlayer widgets: $maxVideos');
     await tester.shot('perf-room');
+
+    await widgetTester.binding.setSurfaceSize(const Size(1280, 1600));
+    final c = tester.client;
+    final encId = await c.createRoom(
+      name: 'Autoplay Encrypted',
+      preset: CreateRoomPreset.privateChat,
+      initialState: [
+        StateEvent(
+          type: EventTypes.Encryption,
+          content: {'algorithm': AlgorithmTypes.megolmV1AesSha2},
+        ),
+      ],
+    );
+    await tester.waitForCondition(
+      'encrypted room',
+      () => c.getRoomById(encId)?.encrypted ?? false,
+    );
+    final encRoom = c.getRoomById(encId)!;
+    const media = '/tmp/hairy-autoplay-seed/media';
+    await encRoom.sendFileEvent(
+      MatrixImageFile(
+        bytes: File('$media/g0.gif').readAsBytesSync(),
+        name: 'enc.gif',
+        mimeType: 'image/gif',
+      ),
+    );
+    await encRoom.sendFileEvent(
+      MatrixVideoFile(
+        bytes: File('$media/regular.mp4').readAsBytesSync(),
+        name: 'enc.mp4',
+        mimeType: 'video/mp4',
+      ),
+    );
+    await tester.openRoom('Autoplay Encrypted');
+    await tester.waitForCondition(
+      'encrypted gif plays',
+      () => fullImages.evaluate().length == 1,
+    );
+    await settleVideos(tester, vids(1));
+    await tester.shot('encrypted');
   });
 }
