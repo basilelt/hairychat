@@ -118,12 +118,14 @@ small = [
     ("regular.mp4", "m.video", mp4_up, "video/mp4", {}),
 ]
 perf = []
-for i in range(max(GIFS, VIDEOS)):
-    if i < GIFS:
-        g = gifs[i % len(gifs)]
-        perf.append((f"g{i}.gif", "m.image", g[1:], "image/gif", {}))
-    if i < VIDEOS:
-        perf.append((f"v{i}.mp4", "m.video", mp4_up, "video/mp4", {}))
+g = v = 0
+for n in range(GIFS + VIDEOS):
+    if n % 4 == 3 and v < VIDEOS:
+        perf.append((f"v{v}.mp4", "m.video", mp4_up, "video/mp4", {}))
+        v += 1
+    else:
+        perf.append((f"g{g}.gif", "m.image", gifs[g % len(gifs)][1:], "image/gif", {}))
+        g += 1
 
 rooms = {"Test Group 01": room_with("Test Group 01", small),
          "Autoplay Perf": room_with("Autoplay Perf", perf)}
