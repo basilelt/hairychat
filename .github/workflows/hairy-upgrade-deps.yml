@@ -1,0 +1,42 @@
+name: Hairy upgrade deps
+
+on:
+  workflow_dispatch:
+    inputs:
+      major:
+        description: "Also bump constraints to the latest major versions"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+      MAJOR: ${{ inputs.major }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Upgrade and open PR
+        run: |
+          set -euo pipefail
+          if [ "$MAJOR" = true ]; then flutter pub upgrade --major-versions; else flutter pub upgrade; fi
+          if git diff --quiet; then echo "Nothing to upgrade"; exit 0; fi
+          branch="chore/upgrade-deps-$(date +%Y%m%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "build: upgrade dependencies"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "build: upgrade dependencies" --body "Result of flutter pub upgrade (major=$MAJOR). hairy-ci runs on this PR."
