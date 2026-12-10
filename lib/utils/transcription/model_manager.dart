@@ -111,10 +111,14 @@ class TranscriptionModelManager extends ChangeNotifier {
   Future<void> download(TranscriptionModel model, {bool wifiOnly = true}) {
     final running = _inflight[model];
     if (running != null) return running;
+    _cancelFlags[model] = false;
     return _inflight[model] = _download(
       model,
       wifiOnly: wifiOnly,
-    ).whenComplete(() => _inflight.remove(model));
+    ).whenComplete(() {
+      _inflight.remove(model);
+      _cancelFlags.remove(model);
+    });
   }
 
   Future<void> _download(
@@ -125,7 +129,6 @@ class TranscriptionModelManager extends ChangeNotifier {
       throw WifiRequiredException();
     }
     await directory.create(recursive: true);
-    _cancelFlags[model] = false;
     _downloads[model] = ModelDownloadState(0, _specFor(model).sizeBytes);
     notifyListeners();
     try {
@@ -134,13 +137,12 @@ class TranscriptionModelManager extends ChangeNotifier {
       _ready.add(model);
     } finally {
       _downloads.remove(model);
-      _cancelFlags.remove(model);
       notifyListeners();
     }
   }
 
   void cancelDownload(TranscriptionModel model) {
-    if (isDownloading(model)) _cancelFlags[model] = true;
+    if (_inflight.containsKey(model)) _cancelFlags[model] = true;
   }
 
   Future<void> delete(TranscriptionModel model) async {

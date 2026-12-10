@@ -48,12 +48,16 @@ void main() {
         start = int.parse(RegExp(r'bytes=(\d+)-').firstMatch(range)!.group(1)!);
         request.response.statusCode = 206;
       }
-      var body = payload.sublist(start);
-      if (dropAfter >= 0) {
-        body = body.sublist(0, dropAfter);
-        dropAfter = -1;
-      }
+      final body = payload.sublist(start);
       request.response.contentLength = payload.length - start;
+      if (dropAfter >= 0) {
+        final socket = await request.response.detachSocket();
+        socket.add(body.sublist(0, dropAfter));
+        await socket.flush();
+        socket.destroy();
+        dropAfter = -1;
+        return;
+      }
       request.response.add(body);
       await request.response.close();
     });
