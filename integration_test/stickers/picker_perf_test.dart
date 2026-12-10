@@ -13,11 +13,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart' show TabBar;
 
 import '../data/environment_constants.dart';
-import '../flows/auth_flows.dart';
-import '../flows/chat_flows.dart';
 import '../utils/fluffy_chat_tester.dart';
+import 'harness.dart';
 
 const roomIdFile = String.fromEnvironment(
   'SEED_ROOM_FILE',
@@ -71,9 +71,7 @@ void main() {
     );
 
     final tester = await widgetTester.startFluffyChatTest();
-    await tester.ensureLoggedIn();
-    await tester.ensureGroupChatCreated();
-    await tester.tapOn(ChatFlows.groupChatName);
+    await tester.loginAndOpenGroup();
     await widgetTester.pump(const Duration(seconds: 5));
 
     for (var run = 1; run <= 3; run++) {
@@ -81,9 +79,14 @@ void main() {
       void cb(List<FrameTiming> t) => frames.addAll(t);
       SchedulerBinding.instance.addTimingsCallback(cb);
       final sw = Stopwatch()..start();
-      await tester.tapOn(find.byTooltip('Emojis'), pumpAndSettle: false);
+      await widgetTester.tap(find.byTooltip('Emojis'));
       await widgetTester.pump();
-      await tester.tapOn('Stickers', pumpAndSettle: false);
+      await widgetTester.tap(
+        find.descendant(
+          of: find.byType(TabBar),
+          matching: find.text('Stickers'),
+        ),
+      );
       final dialog = find.byType(StickerPickerDialog);
       while (find
           .descendant(of: dialog, matching: find.byType(MxcImage))
@@ -127,7 +130,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       debugPrint(stats('run $run scroll frames', scrollFrames));
 
-      await tester.tapOn(find.byTooltip('Emojis'), pumpAndSettle: false);
+      await widgetTester.tap(find.byTooltip('Emojis'));
       await widgetTester.pump(const Duration(seconds: 1));
     }
   });
