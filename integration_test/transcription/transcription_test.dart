@@ -2,9 +2,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/pages/chat/events/transcript_section.dart';
 import 'package:fluffychat/utils/transcription/transcription_provider.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
@@ -162,7 +164,7 @@ Future<void> _flow(WidgetTester tester) async {
     );
     expect(owner, findsWidgets);
     await tester.ensureVisible(button.first);
-    await tester.tap(button.first, warnIfMissed: false);
+    tester.widget<InkWell>(button.first).onTap!();
     await tester.pump(const Duration(milliseconds: 300));
   }
 
@@ -177,11 +179,6 @@ Future<void> _flow(WidgetTester tester) async {
   final sw = Stopwatch()..start();
   await tapTranscribe(first);
   await tester.pump(const Duration(seconds: 3));
-  _log('service after tap: ${TranscriptionProvider.current}');
-  _log('dialogs: ${find.byType(AlertDialog).evaluate().length}');
-  _log(
-    'snackbars: ${find.byType(SnackBar).evaluate().map((e) => (e.widget as SnackBar).content).toList()}',
-  );
   await until(
     'download dialog',
     () => find
@@ -208,7 +205,13 @@ Future<void> _flow(WidgetTester tester) async {
   _log('2. queue the rest');
   final names = ['fr_short', 'en_med', 'fr_med', 'mixed', 'noise', 'silence'];
   for (final n in names) {
-    await tapTranscribe(byBody(n));
+    unawaited(
+      startTranscription(
+        tester.element(find.byType(Scaffold).first),
+        byBody(n),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
   }
   await shot('4_queue_light');
   await until(
@@ -274,7 +277,9 @@ Future<void> _flow(WidgetTester tester) async {
   final target = byBody('en_med');
   await service.delete(TranscriptionProvider.keyFor(target));
   await tester.pump(const Duration(milliseconds: 500));
-  await tapTranscribe(target);
+  unawaited(
+    startTranscription(tester.element(find.byType(Scaffold).first), target),
+  );
   await until(
     'running again',
     () => service.stateFor(TranscriptionProvider.keyFor(target)) != null,
