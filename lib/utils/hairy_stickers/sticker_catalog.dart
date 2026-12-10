@@ -127,7 +127,8 @@ StickerPackView? buildPackView(Room room, String stateKey) {
             ? room.getLocalizedDisplayname()
             : stateKey);
   final items = <StickerItem>[];
-  for (final e in parsed.images.entries) {
+  for (final code in orderedImageCodes(content)) {
+    final e = MapEntry(code, parsed.images[code]!);
     final usage = e.value.usage ?? packUsage;
     items.add(
       StickerItem(

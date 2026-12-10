@@ -276,11 +276,46 @@ UploadDecision decideUpload({
   return const UploadDecision.ok();
 }
 
+const imageOrderKey = 'io.github.basilelt.hairychat.order';
+
 Map<String, Object?> _copy(Map<String, Object?> m) =>
     (jsonDecode(jsonEncode(m)) as Map).cast<String, Object?>();
 
 Map<String, Object?> _images(Map<String, Object?> content) =>
     (content['images'] as Map?)?.cast<String, Object?>() ?? {};
+
+List<String> _storedOrder(Map<String, Object?> content) {
+  final o = (content['pack'] as Map?)?[imageOrderKey];
+  return o is List ? o.whereType<String>().toList() : const [];
+}
+
+/// Synapse re-sorts JSON keys, so image order cannot live in the map itself.
+/// Unlisted shortcodes follow the stored order, alphabetically.
+List<String> orderedImageCodes(Map<String, Object?> content) {
+  final codes = _images(content).keys.toList();
+  return mergePackOrder<String>(
+    codes,
+    _storedOrder(content),
+    (c) => c,
+    fallback: (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
+  );
+}
+
+Map<String, Object?> _withOrder(
+  Map<String, Object?> content,
+  List<String> order,
+) {
+  final out = _copy(content);
+  final pack = (out['pack'] as Map?)?.cast<String, Object?>() ?? {};
+  pack[imageOrderKey] = order;
+  out['pack'] = pack;
+  return out;
+}
+
+Map<String, Object?> _pruneOrder(Map<String, Object?> content) {
+  if (_storedOrder(content).isEmpty) return content;
+  return _withOrder(content, orderedImageCodes(content));
+}
 
 Map<String, Object?> renameImageInContent(
   Map<String, Object?> content,
@@ -293,11 +328,13 @@ Map<String, Object?> renameImageInContent(
   if (oldCode != newCode && images.containsKey(newCode)) {
     throw ArgumentError('shortcode exists');
   }
+  final order = orderedImageCodes(out);
   out['images'] = {
     for (final e in images.entries)
       (e.key == oldCode ? newCode : e.key): e.value,
   };
-  return out;
+  if (_storedOrder(out).isEmpty) return out;
+  return _withOrder(out, [for (final c in order) c == oldCode ? newCode : c]);
 }
 
 Map<String, Object?> removeImagesFromContent(
@@ -309,7 +346,7 @@ Map<String, Object?> removeImagesFromContent(
     for (final e in _images(out).entries)
       if (!codes.contains(e.key)) e.key: e.value,
   };
-  return out;
+  return _pruneOrder(out);
 }
 
 Map<String, Object?> reorderImagesInContent(
@@ -317,14 +354,11 @@ Map<String, Object?> reorderImagesInContent(
   List<String> order,
 ) {
   final out = _copy(content);
-  final images = _images(out);
-  out['images'] = {
+  final known = _images(out).keys.toSet();
+  return _withOrder(out, [
     for (final k in order)
-      if (images.containsKey(k)) k: images[k],
-    for (final e in images.entries)
-      if (!order.contains(e.key)) e.key: e.value,
-  };
-  return out;
+      if (known.contains(k)) k,
+  ]);
 }
 
 Map<String, Object?> moveImageWithinContent(
@@ -332,7 +366,7 @@ Map<String, Object?> moveImageWithinContent(
   String code,
   String beforeCode,
 ) {
-  final keys = _images(content).keys.toList();
+  final keys = orderedImageCodes(content);
   if (!keys.remove(code)) return content;
   final i = keys.indexOf(beforeCode);
   keys.insert(i < 0 ? keys.length : i, code);
@@ -345,10 +379,12 @@ Map<String, Object?> addImageToContent(
   Map<String, Object?> image,
 ) {
   final out = _copy(content);
+  final order = orderedImageCodes(out);
   final images = _images(out);
   images[code] = image;
   out['images'] = images;
-  return out;
+  if (_storedOrder(out).isEmpty) return out;
+  return _withOrder(out, [...order.where((c) => c != code), code]);
 }
 
 Map<String, Object?> setPackMeta(

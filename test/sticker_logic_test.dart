@@ -351,12 +351,11 @@ void contentOpsTests() {
       'c': {'url': 'mxc://s/c'},
     },
   };
-  List<String> keys(Map<String, Object?> c) =>
-      (c['images'] as Map).keys.cast<String>().toList();
+  List<String> keys(Map<String, Object?> c) => orderedImageCodes(c);
 
   group('content ops', () {
-    test('rename keeps position and rejects duplicates', () {
-      expect(keys(renameImageInContent(sample(), 'b', 'x')), ['a', 'x', 'c']);
+    test('rename sorts alphabetically and rejects duplicates', () {
+      expect(keys(renameImageInContent(sample(), 'b', 'x')), ['a', 'c', 'x']);
       expect(
         () => renameImageInContent(sample(), 'b', 'a'),
         throwsArgumentError,
@@ -377,6 +376,20 @@ void contentOpsTests() {
         'c',
         'a',
       ]);
+    });
+    test('stored order survives rename, delete and add', () {
+      var c = reorderImagesInContent(sample(), ['c', 'a', 'b']);
+      expect(keys(c), ['c', 'a', 'b']);
+      c = renameImageInContent(c, 'a', 'z');
+      expect(keys(c), ['c', 'z', 'b']);
+      c = removeImagesFromContent(c, {'z'});
+      expect(keys(c), ['c', 'b']);
+      c = addImageToContent(c, 'A', {'url': 'mxc://s/n'});
+      expect(keys(c), ['c', 'b', 'A']);
+    });
+    test('without stored order codes are alphabetical', () {
+      final c = addImageToContent(sample(), 'Aa', {'url': 'mxc://s/n'});
+      expect(keys(c), ['a', 'Aa', 'b', 'c']);
     });
     test('add and meta do not mutate input', () {
       final s = sample();

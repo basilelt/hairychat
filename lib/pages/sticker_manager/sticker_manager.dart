@@ -155,10 +155,10 @@ class StickerManagerController extends State<StickerManager> {
         : BasicEvent(type: 'x', content: c).parsedImagePackContent;
   }
 
-  List<String> get currentCodes =>
-      ((content(currentKey ?? '')?['images'] as Map?)?.keys ?? const [])
-          .cast<String>()
-          .toList();
+  List<String> get currentCodes {
+    final c = content(currentKey ?? '');
+    return c == null ? const [] : orderedImageCodes(c);
+  }
 
   Future<void> _write(String key, Map<String, Object?> next) async {
     try {

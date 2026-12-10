@@ -21,6 +21,7 @@ class StickerManagerView extends StatelessWidget {
     final keys = c.packKeys;
     final key = c.currentKey;
     final pack = c.currentPack;
+    final codes = c.currentCodes;
     final canEdit = c.canEdit;
     return Scaffold(
       appBar: AppBar(
@@ -167,7 +168,7 @@ class StickerManagerView extends StatelessWidget {
                   : GridView.builder(
                       key: PageStorageKey('manage_grid_$key'),
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
-                      itemCount: pack.images.length,
+                      itemCount: codes.length,
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(
                             maxCrossAxisExtent: 120,
@@ -176,12 +177,12 @@ class StickerManagerView extends StatelessWidget {
                             crossAxisSpacing: 6,
                           ),
                       itemBuilder: (context, i) {
-                        final e = pack.images.entries.elementAt(i);
+                        final code = codes[i];
                         return _Tile(
-                          key: ValueKey('tile_${e.key}'),
+                          key: ValueKey('tile_$code'),
                           c: c,
-                          code: e.key,
-                          image: e.value,
+                          code: code,
+                          image: pack.images[code]!,
                           theme: theme,
                         );
                       },
@@ -375,7 +376,7 @@ class _Tile extends StatelessWidget {
       onTap: c.selectMode ? () => c.toggleSelected(code) : null,
       child: body(false),
     );
-    if (!c.canEdit || c.selectMode) return tile;
+    if (!c.canEdit || c.selectMode || !hairyPackOrderWrites) return tile;
     return DragTarget<String>(
       onWillAcceptWithDetails: (d) => d.data != code,
       onAcceptWithDetails: (d) => c.reorderCode(d.data, code),
