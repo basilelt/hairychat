@@ -18,6 +18,7 @@ import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/notifications/call_kit_params.dart';
 import 'package:fluffychat/utils/notifications/notification_avatar_extension.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
+import 'package:fluffychat/utils/notifications/push_event_loader.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/start_push_foreground_service.dart';
 import 'package:flutter/foundation.dart';
@@ -34,6 +35,8 @@ import 'package:synchronized/synchronized.dart';
 final Map<String, DateTime> lastReceivedPushNotification = {};
 
 final _pushLock = Lock();
+
+const pushTotalBudget = Duration(seconds: 22);
 
 Future<void> pushHelper(
   PushNotification notification, {
@@ -52,7 +55,7 @@ Future<void> pushHelper(
         l10n: l10n,
         activeRoomId: activeRoomId,
         flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
-      ).timeout(const Duration(seconds: 30)),
+      ).timeout(pushTotalBudget),
     );
   } catch (e, s) {
     if (e.toString() == 'Exception: Client is not logged in.') {
@@ -79,30 +82,11 @@ Future<void> pushHelper(
     }
 
     if (notification.roomId != null) {
-      await flutterLocalNotificationsPlugin.show(
-        id: notification.notificationId,
-        title: l10n.newMessageInFluffyChat,
-        body: l10n.openAppToReadMessages,
-        notificationDetails: NotificationDetails(
-          iOS: DarwinNotificationDetails(
-            threadIdentifier:
-                '${notification.clientName}_${notification.roomId}',
-          ),
-          android: AndroidNotificationDetails(
-            AppConfig.pushNotificationsChannelId,
-            l10n.incomingMessages,
-            number: notification.counts?.unread,
-            ticker: l10n.unreadChatsInApp(
-              AppSettings.applicationName.value,
-              (notification.counts?.unread ?? 0).toString(),
-            ),
-            importance: Importance.high,
-            priority: Priority.max,
-            shortcutId: notification.roomId,
-            category: AndroidNotificationCategory.message,
-            groupKey: notification.clientName,
-          ),
-        ),
+      await _showFallbackNotification(
+        notification,
+        l10n: l10n,
+        clients: clients,
+        flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
       );
     }
     if (e is TimeoutException ||
@@ -112,7 +96,9 @@ Future<void> pushHelper(
     }
     rethrow;
   } finally {
-    if (!_pushLock.locked) ForegroundServices.stopService('background_push');
+    if (!_pushLock.locked && PlatformInfos.isMobile) {
+      ForegroundServices.stopService('background_push');
+    }
   }
 }
 
@@ -148,19 +134,15 @@ Future<void> _tryPushHelper(
   l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
   Logs().v('Load event...');
-  final event = await client.getEventByPushNotification(
-    notification,
-    storeInDatabase: false,
-  );
+  final event = await loadPushEvent(client, notification);
 
   updateAppBadge(notification.counts?.unread ?? 0);
 
   if (event == null) {
     Logs().v('Notification is a clearing indicator.');
-    if (client.syncPending) return;
     if (clients?.length == 1 && (notification.counts?.unread == 0)) {
       await flutterLocalNotificationsPlugin.cancelAll();
-    } else {
+    } else if (!client.syncPending) {
       // Make sure client is fully loaded and synced before dismiss notifications:
       await client.roomsLoading;
       await client
@@ -203,7 +185,7 @@ Future<void> _tryPushHelper(
 
   // Calculate the body
   final body = event.type == EventTypes.Encrypted
-      ? l10n.newMessageInFluffyChat
+      ? l10n.encryptedMessage
       : event.calcLocalizedBody(
           matrixLocals,
           plaintextBody: true,
@@ -220,13 +202,11 @@ Future<void> _tryPushHelper(
 
   final ownUser = event.room.unsafeGetUserFromMemoryOrFallback(client.userID!);
 
-  final userAvatarFile = await client.tryDownloadNotificationAvatar(
-    ownUser.avatarUrl,
-  );
-  final roomAvatarFile = await client.tryDownloadNotificationAvatar(avatar);
-  final senderAvatarFile = await client.tryDownloadNotificationAvatar(
-    senderAvatar,
-  );
+  final [userAvatarFile, roomAvatarFile, senderAvatarFile] = await Future.wait([
+    client.tryDownloadNotificationAvatar(ownUser.avatarUrl),
+    client.tryDownloadNotificationAvatar(avatar),
+    client.tryDownloadNotificationAvatar(senderAvatar),
+  ]);
 
   final id = '${client.clientName}_${notification.roomId}'.hashCode;
 
@@ -386,6 +366,61 @@ Future<void> _tryPushHelper(
     );
   }
   Logs().v('Push helper has been completed!');
+}
+
+Future<void> _showFallbackNotification(
+  PushNotification notification, {
+  required L10n l10n,
+  List<Client>? clients,
+  required FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin,
+}) async {
+  String? roomName;
+  try {
+    final roomId = notification.roomId;
+    final candidates = [
+      ...?clients?.where((c) => c.clientName == notification.clientName),
+      ...?clients,
+    ];
+    final room = roomId == null
+        ? null
+        : candidates
+              .map((c) => c.getRoomById(roomId))
+              .firstWhereOrNull((r) => r != null);
+    roomName =
+        room?.getLocalizedDisplayname(MatrixLocals(l10n)) ??
+        notification.roomName;
+  } catch (e, s) {
+    Logs().w('Unable to resolve room name for fallback notification', e, s);
+  }
+  await flutterLocalNotificationsPlugin.show(
+    id: notification.notificationId,
+    title: roomName ?? l10n.newMessageInFluffyChat,
+    body: roomName == null ? l10n.openAppToReadMessages : l10n.encryptedMessage,
+    notificationDetails: NotificationDetails(
+      iOS: DarwinNotificationDetails(
+        threadIdentifier: '${notification.clientName}_${notification.roomId}',
+      ),
+      android: AndroidNotificationDetails(
+        AppConfig.pushNotificationsChannelId,
+        l10n.incomingMessages,
+        number: notification.counts?.unread,
+        ticker: l10n.unreadChatsInApp(
+          AppSettings.applicationName.value,
+          (notification.counts?.unread ?? 0).toString(),
+        ),
+        importance: Importance.high,
+        priority: Priority.max,
+        shortcutId: notification.roomId,
+        category: AndroidNotificationCategory.message,
+        groupKey: notification.clientName,
+      ),
+    ),
+    payload: FluffyChatPushPayload(
+      notification.clientName,
+      notification.roomId,
+      notification.eventId,
+    ).toString(),
+  );
 }
 
 void updateAppBadge(int unreadCount) {
