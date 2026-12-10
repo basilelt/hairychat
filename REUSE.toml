@@ -72,3 +72,21 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Christian Kußowski"
 SPDX-License-Identifier = "LicenseRef-All-Rights-Reserved"
+
+[[annotations]]
+path = [
+    "packages/hairy_translate/**",
+    "lib/translation/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present HairyChat contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Build scripts, C interface and patches adapted from translate-engine
+[[annotations]]
+path = [
+    "packages/hairy_translate/native/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 the translate-engine contributors"
+SPDX-License-Identifier = "MIT"

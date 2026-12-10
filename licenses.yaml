@@ -34,6 +34,7 @@ packageLicenseOverride:
   flutter_new_badger: MIT
   sqlcipher_flutter_libs: MIT
   just_audio_media_kit: MIT
+  hairy_translate: AGPL-3.0
 
   # flutter's internal packages
   flutter_driver: BSD-3-Clause
