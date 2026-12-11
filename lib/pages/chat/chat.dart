@@ -1318,6 +1318,11 @@ class ChatController extends State<ChatPageWithRoom>
 
   void replyAction({Event? replyTo}) {
     setState(() {
+      if (editEvent != null) {
+        sendController.text = pendingText;
+        pendingText = '';
+        editEvent = null;
+      }
       replyEvent = replyTo ?? selectedEvents.first;
       selectedEvents.clear();
     });
@@ -1459,7 +1464,8 @@ class ChatController extends State<ChatPageWithRoom>
 
     setSendingClient(client);
     setState(() {
-      pendingText = sendController.text;
+      if (editEvent == null) pendingText = sendController.text;
+      replyEvent = null;
       editEvent = event;
       sendController.text = event
           .getDisplayEvent(timeline)
