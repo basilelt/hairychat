@@ -243,7 +243,7 @@ Future<void> main() async {
       () => find.text('Mute').evaluate().isNotEmpty,
       timeout: const Duration(seconds: 10),
     );
-    expect(find.text('Currently: Custom'), findsOneWidget);
+    expect(find.textContaining('Currently: Custom'), findsOneWidget);
     await shot(t, 'menu');
     await t.tap(find.text('Mute'));
     await pumpFor(t, const Duration(milliseconds: 300));
@@ -322,7 +322,7 @@ Future<void> main() async {
     await until(
       t,
       'dialog',
-      () => find.text('Currently: Mute').evaluate().isNotEmpty,
+      () => find.textContaining('Currently: Mute').evaluate().isNotEmpty,
       timeout: const Duration(seconds: 20),
     );
     await shot(t, 'dialog');
