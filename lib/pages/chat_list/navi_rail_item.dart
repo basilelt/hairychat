@@ -41,7 +41,7 @@ class NaviRailItem extends StatelessWidget {
     return HoverBuilder(
       builder: (context, hovered) {
         return SizedBox(
-          height: 64,
+          height: FluffyThemes.railItemHeight,
           width: FluffyThemes.navRailWidth,
           child: Stack(
             children: [

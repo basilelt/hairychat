@@ -78,7 +78,7 @@ class ChatListItem extends StatelessWidget {
           future: room.name.isEmpty ? room.loadHeroUsers() : null,
           builder: (context, _) => HoverBuilder(
             builder: (context, listTileHovered) => ListTile(
-              minVerticalPadding: 16,
+              minVerticalPadding: FluffyThemes.listItemVerticalPadding,
               contentPadding: const EdgeInsets.symmetric(horizontal: 8),
               onLongPress: () => onLongPress?.call(context),
               leading: HoverBuilder(
@@ -87,8 +87,8 @@ class ChatListItem extends StatelessWidget {
                   curve: FluffyThemes.animationCurve,
                   scale: hovered ? 1.1 : 1.0,
                   child: SizedBox(
-                    width: Avatar.defaultSize,
-                    height: Avatar.defaultSize,
+                    width: FluffyThemes.listAvatarSize,
+                    height: FluffyThemes.listAvatarSize,
                     child: Stack(
                       children: [
                         if (space != null)
@@ -111,7 +111,7 @@ class ChatListItem extends StatelessWidget {
                                 AppConfig.spaceBorderRadius * 0.75,
                               ),
                               mxContent: space.avatar,
-                              size: Avatar.defaultSize * 0.75,
+                              size: FluffyThemes.listAvatarSize * 0.75,
                               name: space.getLocalizedDisplayname(),
                               onTap: () => onLongPress?.call(context),
                             ),
@@ -140,7 +140,7 @@ class ChatListItem extends StatelessWidget {
                                           theme.colorScheme.surface,
                                     ),
                                     borderRadius: BorderRadius.circular(
-                                      Avatar.defaultSize,
+                                      FluffyThemes.listAvatarSize,
                                     ),
                                   ),
                             borderRadius: room.isSpace
@@ -150,8 +150,8 @@ class ChatListItem extends StatelessWidget {
                                 : null,
                             mxContent: room.avatar,
                             size: space != null
-                                ? Avatar.defaultSize * 0.75
-                                : Avatar.defaultSize,
+                                ? FluffyThemes.listAvatarSize * 0.75
+                                : FluffyThemes.listAvatarSize,
                             name: displayname,
                             presenceUserId: directChatMatrixId,
                             presenceBackgroundColor: backgroundColor,

@@ -33,7 +33,7 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
 
     return SliverAppBar(
       floating: true,
-      toolbarHeight: 72,
+      toolbarHeight: FluffyThemes.appBarHeight,
       pinned: isColumnMode,
       scrolledUnderElevation: 0,
       shape: isColumnMode
@@ -61,6 +61,7 @@ class ChatListHeader extends StatelessWidget implements PreferredSizeWidget {
                 controller.onSearchEnter(text, globalSearch: globalSearch),
             decoration: InputDecoration(
               filled: true,
+              isDense: FluffyThemes.compact,
               fillColor: theme.colorScheme.secondaryContainer,
               border: OutlineInputBorder(
                 borderSide: BorderSide.none,

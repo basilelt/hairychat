@@ -5,11 +5,13 @@
 
 import 'dart:ui';
 
+import 'package:fluffychat/utils/platform_infos.dart';
+
 abstract class AppConfig {
   static const Color primaryColor = Color(0xFF261386);
 
   static const Color chatColor = primaryColor;
-  static const double messageFontSize = 16.0;
+  static double get messageFontSize => PlatformInfos.isDesktop ? 14.0 : 16.0;
   static const bool allowOtherHomeservers = true;
   static const bool enableRegistration = true;
   static const bool hideTypingUsernames = false;

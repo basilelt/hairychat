@@ -176,7 +176,7 @@ class AudioPlayerState extends State<AudioPlayerWidget> {
     final isOwn = widget.event.senderId == widget.event.room.client.userID;
 
     return Padding(
-      padding: const EdgeInsets.all(12.0),
+      padding: EdgeInsets.all(FluffyThemes.compact ? 8.0 : 12.0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

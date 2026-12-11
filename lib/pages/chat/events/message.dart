@@ -153,7 +153,7 @@ class Message extends StatelessWidget {
           : roundedCorner,
       bottomRight: ownMessage ? hardCorner : roundedCorner,
     );
-    const avatarSize = Avatar.defaultSize;
+    final avatarSize = FluffyThemes.messageAvatarSize;
     final noBubble =
         ({
           MessageTypes.Video,
@@ -231,10 +231,10 @@ class Message extends StatelessWidget {
           padding: EdgeInsets.only(
             left: 8.0,
             right: 8.0,
-            top: nextEventSameSender ? 1.0 : 8.0,
+            top: nextEventSameSender ? 1.0 : FluffyThemes.messageGap,
             bottom: previousEventSameSender || previousEvent == null
                 ? 1.0
-                : 8.0,
+                : FluffyThemes.messageGap,
           ),
           child: Column(
             mainAxisSize: .min,
@@ -859,7 +859,7 @@ class Message extends StatelessWidget {
                   child: threadChildren.isEmpty
                       ? const SizedBox.shrink()
                       : Padding(
-                          padding: const EdgeInsets.only(
+                          padding: EdgeInsets.only(
                             top: 2.0,
                             bottom: 8.0,
                             left: avatarSize + 8,

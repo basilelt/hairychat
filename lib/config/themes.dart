@@ -5,6 +5,8 @@
 
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/widgets/avatar.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,7 +15,29 @@ abstract class FluffyThemes {
 
   static const double maxTimelineWidth = columnWidth * 2;
 
-  static const double navRailWidth = 80.0;
+  static bool get compact => PlatformInfos.isDesktop;
+
+  static double get navRailWidth => compact ? 56.0 : 80.0;
+
+  static double get railIconSize => compact ? 36.0 : 48.0;
+
+  static double get railIconPadding => (railIconSize - 24) / 2;
+
+  static double get railItemHeight => railIconSize + 16;
+
+  static double get listAvatarSize => compact ? 36.0 : Avatar.defaultSize;
+
+  static double get messageAvatarSize => compact ? 32.0 : Avatar.defaultSize;
+
+  static double get listItemVerticalPadding => compact ? 8.0 : 16.0;
+
+  static double get messageGap => compact ? 4.0 : 8.0;
+
+  static EdgeInsets get bubblePadding => compact
+      ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+      : const EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+
+  static double get appBarHeight => compact ? 56.0 : 72.0;
 
   static bool isColumnModeByWidth(double width) =>
       width > columnWidth * 2 + navRailWidth;
@@ -55,7 +79,8 @@ abstract class FluffyThemes {
         ? colorScheme.surfaceContainerHighest
         : colorScheme.surfaceContainer;
     return ThemeData(
-      visualDensity: VisualDensity.standard,
+      visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+      listTileTheme: ListTileThemeData(dense: compact),
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
@@ -85,7 +110,7 @@ abstract class FluffyThemes {
         ),
       ),
       appBarTheme: AppBarTheme(
-        toolbarHeight: isColumnMode ? 72 : 56,
+        toolbarHeight: isColumnMode ? appBarHeight : 56,
         surfaceTintColor: isColumnMode ? colorScheme.surface : null,
         backgroundColor: isColumnMode ? colorScheme.surface : null,
         actionsPadding: isColumnMode
