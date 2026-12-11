@@ -465,7 +465,7 @@ void main() {
         await shot(t, '96-sweep-picker');
         await t.tap(find.byTooltip('Emojis'));
         await pumpFor(t, const Duration(milliseconds: 500));
-        await t.longPress(find.textContaining('Hey @alice').first);
+        await t.longPress(find.text('Edited by QA').first);
         await pumpFor(t, const Duration(milliseconds: 800));
         await shot(t, '96-sweep-select');
         await t.tap(find.text('Reply').first);
