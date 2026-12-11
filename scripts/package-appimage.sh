@@ -30,7 +30,7 @@ else
   cp "$root/assets/logo/img/logo.png" "$icon"
 fi
 mkdir -p "$appdir/usr/bin/lib"
-system_libs='^(ld-linux.*|libc|libm|libdl|librt|libpthread|libresolv|libutil|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libva.*|libvdpau|libasound|libpulse.*|libdbus-1|libudev|libsystemd|libvulkan|libX[A-Za-z0-9-]*|libxcb.*|libwayland.*)\.so'
+system_libs='^(ld-linux.*|libc|libm|libdl|librt|libpthread|libresolv|libutil|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libasound|libpulse.*|libdbus-1|libudev|libsystemd|libvulkan|libX11(-xcb)?|libXext|libXrender|libXcursor|libXfixes|libXi|libXrandr|libXinerama|libXcomposite|libXdamage|libXau|libXdmcp|libxcb.*|libwayland.*)\.so'
 for lib in $(ldconfig -p | awk '/libmpv\.so\.[0-9]+ / {print $NF}' | sort -u); do
   cp -L "$lib" "$appdir/usr/bin/lib/"
   ldd "$lib" | awk '/=> \// {print $3}' | while read -r dep; do
