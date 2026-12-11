@@ -26,6 +26,7 @@ import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart
 import 'package:fluffychat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/ogg_opus_remuxer.dart';
 import 'package:fluffychat/utils/other_party_can_receive.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
@@ -40,6 +41,7 @@ import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -725,6 +727,11 @@ class ChatController extends State<ChatPageWithRoom>
     if (setOnLatestEvent &&
         !room.hasNewMessages &&
         room.notificationCount == 0) {
+      cancelRoomNotifications(
+        FlutterLocalNotificationsPlugin(),
+        room.client.clientName,
+        room.id,
+      );
       return;
     }
 
@@ -735,6 +742,13 @@ class ChatController extends State<ChatPageWithRoom>
         .setReadMarker(
           eventId: eventId,
           public: AppSettings.sendPublicReadReceipts.value,
+        )
+        .then(
+          (_) => cancelRoomNotifications(
+            FlutterLocalNotificationsPlugin(),
+            room.client.clientName,
+            room.id,
+          ),
         )
         .whenComplete(() {
           if (_setReadMarkerEventId == eventId) _setReadMarkerEventId = null;

@@ -136,12 +136,33 @@ Future<void> _tryPushHelper(
   Logs().v('Load event...');
   final event = await loadPushEvent(client, notification);
 
-  updateAppBadge(notification.counts?.unread ?? 0);
+  final unread = notification.unreadCount;
+  if (unread != null) updateAppBadge(unread);
 
   if (event == null) {
     Logs().v('Notification is a clearing indicator.');
-    if (clients?.length == 1 && (notification.counts?.unread == 0)) {
-      await flutterLocalNotificationsPlugin.cancelAll();
+    final roomId = notification.roomId;
+    if (roomId != null) {
+      await cancelRoomNotifications(
+        flutterLocalNotificationsPlugin,
+        client.clientName,
+        roomId,
+      );
+    }
+    if (unread == 0) {
+      if (clients?.length == 1) {
+        await flutterLocalNotificationsPlugin.cancelAll();
+      } else {
+        await cancelClientNotifications(
+          flutterLocalNotificationsPlugin,
+          client.clientName,
+        );
+      }
+      await updateSummaryNotification(
+        flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+        clientName: client.clientName,
+        l10n: l10n,
+      );
     } else if (!client.syncPending) {
       // Make sure client is fully loaded and synced before dismiss notifications:
       await client.roomsLoading;
@@ -149,12 +170,20 @@ Future<void> _tryPushHelper(
           .oneShotSync()
           .timeout(const Duration(seconds: 8))
           .catchError((_) => null);
-      await cancelNotificationsOnSync(
-        client.onSync.value!,
-        clientName!,
-        client.userID!,
-        l10n,
+      final syncUpdate = client.onSync.value;
+      if (syncUpdate != null) {
+        await cancelNotificationsOnSync(
+          syncUpdate,
+          client.clientName,
+          client.userID!,
+          l10n,
+          flutterLocalNotificationsPlugin,
+        );
+      }
+      await cancelReadRoomNotifications(
+        client,
         flutterLocalNotificationsPlugin,
+        l10n,
       );
     }
     return;
@@ -624,13 +653,37 @@ Future<void> cancelNotificationsOnSync(
       {};
   if (newReadRoomIds.isEmpty) return;
 
-  List<ActiveNotification>? activeNotifications;
-
   for (final roomId in newReadRoomIds) {
-    if (PlatformInfos.isMacOS || PlatformInfos.isIOS || PlatformInfos.isWeb) {
-      activeNotifications ??= await flutterLocalNotificationsPlugin
-          .getActiveNotifications();
-      for (final notification in activeNotifications) {
+    await cancelRoomNotifications(
+      flutterLocalNotificationsPlugin,
+      clientName,
+      roomId,
+    );
+  }
+
+  if (PlatformInfos.isAndroid) {
+    await updateSummaryNotification(
+      clientName: clientName,
+      flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+      l10n: l10n,
+    );
+  }
+}
+
+extension PushNotificationUnread on PushNotification {
+  /// Sygnal forwards `counts.unread` to FCM as a flat `unread` data field.
+  int? get unreadCount =>
+      counts?.unread ?? int.tryParse('${additionalProperties['unread']}');
+}
+
+Future<void> cancelRoomNotifications(
+  FlutterLocalNotificationsPlugin plugin,
+  String clientName,
+  String roomId,
+) async {
+  try {
+    if (PlatformInfos.isCupertinoStyle || PlatformInfos.isWeb) {
+      for (final notification in await plugin.getActiveNotifications()) {
         final payload = FluffyChatPushPayload.fromString(
           notification.payload ?? '',
         );
@@ -638,20 +691,60 @@ Future<void> cancelNotificationsOnSync(
           continue;
         }
         final id = notification.id;
-        // TODO: notifications from NSE have no id. How to clean them up?
         if (id == null) continue;
-        await flutterLocalNotificationsPlugin.cancel(id: id);
+        await plugin.cancel(id: id);
       }
+      return;
+    }
+    await plugin.cancel(id: '${clientName}_$roomId'.hashCode);
+  } catch (e, s) {
+    Logs().w('Unable to cancel room notifications', e, s);
+  }
+}
+
+Future<void> cancelClientNotifications(
+  FlutterLocalNotificationsPlugin plugin,
+  String clientName,
+) async {
+  for (final notification in await plugin.getActiveNotifications()) {
+    final id = notification.id;
+    if (id == null) continue;
+    final payload = FluffyChatPushPayload.fromString(
+      notification.payload ?? '',
+    );
+    if (payload.clientName == clientName ||
+        notification.groupKey == clientName) {
+      await plugin.cancel(id: id);
+    }
+  }
+}
+
+Future<void> cancelReadRoomNotifications(
+  Client client,
+  FlutterLocalNotificationsPlugin plugin,
+  L10n l10n,
+) async {
+  final roomIds = <String>{};
+  for (final notification in await plugin.getActiveNotifications()) {
+    final payload = FluffyChatPushPayload.fromString(
+      notification.payload ?? '',
+    );
+    final roomId = payload.roomId;
+    if (payload.clientName == client.clientName && roomId != null) {
+      roomIds.add(roomId);
+    }
+  }
+  for (final roomId in roomIds) {
+    final room = client.getRoomById(RoomId(roomId));
+    if (room == null || room.notificationCount > 0 || room.highlightCount > 0) {
       continue;
     }
-    final id = '${clientName}_$roomId'.hashCode;
-    await flutterLocalNotificationsPlugin.cancel(id: id);
+    await cancelRoomNotifications(plugin, client.clientName, roomId);
   }
-
   if (PlatformInfos.isAndroid) {
     await updateSummaryNotification(
-      clientName: clientName,
-      flutterLocalNotificationsPlugin: flutterLocalNotificationsPlugin,
+      clientName: client.clientName,
+      flutterLocalNotificationsPlugin: plugin,
       l10n: l10n,
     );
   }
