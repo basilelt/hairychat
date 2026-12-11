@@ -126,7 +126,7 @@ jobs:
       - name: Build universal APK
         env:
           HAIRY_PUSH_GATEWAY: ${{ vars.HAIRY_PUSH_GATEWAY }}
-        run: flutter build apk --release --build-name "$VERSION" --build-number "$BUILD_NUMBER" --dart-define=HAIRY_PUSH_GATEWAY="$HAIRY_PUSH_GATEWAY"
+        run: flutter build apk --release --build-name "$VERSION" --build-number "$BUILD_NUMBER" --dart-define=HAIRY_PUSH_GATEWAY="$HAIRY_PUSH_GATEWAY" --dart-define=HAIRY_VERSION="$VERSION"
       - name: Collect and verify
         run: |
           set -euo pipefail
@@ -193,12 +193,30 @@ jobs:
   macos:
     needs: meta
     runs-on: macos-latest
+    outputs:
+      notarized: ${{ steps.mode.outputs.notarized }}
     env:
       VERSION: ${{ needs.meta.outputs.version }}
       BUILD_NAME: ${{ needs.meta.outputs.build_name }}
       BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Signing mode
+        id: mode
+        shell: bash
+        env:
+          CERT: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.APPLE_SIGNING_IDENTITY != '' && secrets.APPLE_TEAM_ID != '' }}
+          NOTARY: ${{ secrets.APPLE_KEY_ID != '' && secrets.APPLE_ISSUER_ID != '' && secrets.APPLE_KEY_CONTENT != '' }}
+        run: |
+          if [ "$CERT" = true ] && [ "$NOTARY" = true ]; then
+            echo "notarized=true" >> "$GITHUB_OUTPUT"
+          elif [ "$CERT" = true ]; then
+            echo "::error title=macOS notarization::APPLE_KEY_ID, APPLE_ISSUER_ID and APPLE_KEY_CONTENT are required once the Developer ID secrets are set (docs/hairychat-ci.md)"
+            exit 1
+          else
+            echo "notarized=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=macOS ad-hoc signature::APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_TEAM_ID and the App Store Connect key are not all set: the app is ad-hoc signed and not notarized (docs/hairychat-ci.md)"
+          fi
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version-file: .fvmrc
@@ -213,14 +231,39 @@ jobs:
             macos/Runner.xcodeproj/project.pbxproj
           /usr/libexec/PlistBuddy -c "Delete :keychain-access-groups" macos/Runner/Release.entitlements
       - run: flutter pub get
-      - run: flutter build macos --release --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER"
+      - run: flutter build macos --release --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER" --dart-define=HAIRY_VERSION="$VERSION"
+      - name: Developer ID sign and notarize
+        if: steps.mode.outputs.notarized == 'true'
+        shell: bash
+        env:
+          SIGN_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE }}
+          SIGN_P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          NOTARY_KEY_CONTENT: ${{ secrets.APPLE_KEY_CONTENT }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          app=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n1)
+          identity=$(scripts/hairy-macos-sign.sh import)
+          umask 077
+          printf '%s' "$NOTARY_KEY_CONTENT" > "$RUNNER_TEMP/notary.p8"
+          scripts/hairy-macos-sign.sh sign "$app" "$identity" macos/Runner/Release.entitlements
+          NOTARY_KEY_PATH="$RUNNER_TEMP/notary.p8" scripts/hairy-macos-sign.sh notarize "$app"
+          scripts/hairy-macos-sign.sh verify "$app" "$APPLE_TEAM_ID"
+      - name: Remove signing material
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/notary.p8"
+          if [ -n "${SIGN_KEYCHAIN:-}" ]; then security delete-keychain "$SIGN_KEYCHAIN" || true; fi
       - name: Zip app
         run: |
           set -euo pipefail
           mkdir -p dist
           app=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n1)
-          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/HairyChat-$VERSION-macos.zip"
           codesign --verify --deep --strict "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/HairyChat-$VERSION-macos.zip"
           hdiutil create -volname HairyChat -srcfolder "$app" -ov -format UDZO "dist/HairyChat-$VERSION-macos.dmg"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -259,7 +302,7 @@ jobs:
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: flutter pub get
-      - run: flutter build linux --release --target-platform "linux-$TARGET_ARCH" --build-name "$BUILD_NAME"
+      - run: flutter build linux --release --target-platform "linux-$TARGET_ARCH" --build-name "$BUILD_NAME" --dart-define=HAIRY_VERSION="$VERSION"
       - name: Smoke launch
         run: |
           bundle="build/linux/$TARGET_ARCH/release/bundle"
@@ -300,7 +343,7 @@ jobs:
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: flutter pub get
-      - run: flutter build windows --release --build-name "$env:BUILD_NAME"
+      - run: flutter build windows --release --build-name "$env:BUILD_NAME" --dart-define=HAIRY_VERSION="$env:VERSION"
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
       - name: Package
@@ -348,7 +391,7 @@ jobs:
 
           - Android: install the universal APK. Push uses UnifiedPush; FCM only if this build bundled it.
           - iOS: sideload the .ipa with SideStore (source in the repository README). The sideload IPA has the share and notification extensions removed. Free Apple ID limits apply: 7 day re-sign, 3 active apps, no push notifications.
-          - macOS: ad-hoc signed, not notarized (Apple Silicon only). Open the .dmg or unzip, drag HairyChat.app to Applications, then run xattr -dr com.apple.quarantine /Applications/HairyChat.app. Messages only arrive while the app is running; closing the window keeps it syncing in the background (Settings, Notifications).
+          - macOS (Apple Silicon only): `brew install --cask basilelt/tap/hairychat`, or open the .dmg or unzip and drag HairyChat.app to Applications. If this release is not notarized, run xattr -dr com.apple.quarantine /Applications/HairyChat.app once. Messages only arrive while the app is running; closing the window keeps it syncing in the background (Settings, Notifications).
           - Windows: run HairyChat-<version>-windows-x64-setup.exe (per-user, no admin rights; unsigned, so SmartScreen may warn: More info, Run anyway) or unzip the portable zip.
           - Linux: x64 and arm64 builds. Make the .AppImage executable and run it, or extract the tarball and run the bundled executable. Needs GTK 3, libsecret, WebKitGTK 4.1 and libmpv2 on the host (the AppImage bundles libmpv).
           NOTES
@@ -367,6 +410,53 @@ jobs:
             --generate-notes \
             --notes-file notes.md \
             $flags
+
+  tap:
+    needs: [meta, macos, release]
+    if: needs.meta.outputs.tag != '' && needs.meta.outputs.prerelease == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+    steps:
+      - name: Deploy key
+        id: key
+        run: |
+          if [ -z "$HOMEBREW_TAP_DEPLOY_KEY" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Homebrew tap skipped::HOMEBREW_TAP_DEPLOY_KEY is not set, the tap keeps the previous version (docs/hairychat-ci.md)"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          path: tap
+      - if: steps.key.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAIRY_REPO: ${{ github.repository }}
+          HAIRY_NOTARIZED: ${{ needs.macos.outputs.notarized }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: scripts/hairy-update-tap.sh "$VERSION" tap
+      - if: steps.key.outputs.present == 'true'
+        working-directory: tap
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          if [ -z "$(git status --porcelain -- Casks)" ]; then
+            echo "tap already at hairychat $VERSION"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks
+          git commit -m "hairychat $VERSION"
+          git push --force origin "HEAD:refs/heads/bump/hairychat-$VERSION"
 
   sidestore_source:
     if: needs.meta.outputs.tag != '' && needs.meta.outputs.prerelease == 'false'
