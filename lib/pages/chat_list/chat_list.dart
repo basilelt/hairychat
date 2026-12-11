@@ -19,6 +19,7 @@ import 'package:fluffychat/utils/macos_desktop.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/problem_report/report_trace.dart';
+import 'package:fluffychat/utils/room_mute.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
 import 'package:fluffychat/utils/show_update_snackbar.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
@@ -572,16 +573,12 @@ class ChatListController extends State<ChatList>
             child: Row(
               mainAxisSize: .min,
               children: [
-                Icon(
-                  room.pushRuleState == PushRuleState.notify
-                      ? Icons.notifications_off_outlined
-                      : Icons.notifications_off,
-                ),
+                Icon(room.muteActionIcon),
                 const SizedBox(width: 12),
                 Text(
                   room.pushRuleState == PushRuleState.notify
                       ? L10n.of(context).muteChat
-                      : L10n.of(context).unmuteChat,
+                      : room.muteActionLabel(L10n.of(context)),
                 ),
               ],
             ),
@@ -765,14 +762,7 @@ class ChatListController extends State<ChatList>
         );
         return;
       case ChatContextAction.mute:
-        await showFutureLoadingDialog(
-          context: context,
-          future: () => room.setPushRuleState(
-            room.pushRuleState == PushRuleState.notify
-                ? PushRuleState.mentionsOnly
-                : PushRuleState.notify,
-          ),
-        );
+        await room.pickNotificationLevel(context);
         return;
       case ChatContextAction.block:
         final inviteEvent = await room.requestUser(room.client.userID!);

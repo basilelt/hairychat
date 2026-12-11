@@ -7,6 +7,7 @@ import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/space_mute/space_mute_core.dart';
 import 'package:fluffychat/utils/space_mute/space_mute_service.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -15,7 +16,7 @@ extension SpaceMuteLevelL10n on SpaceMuteLevel {
   String label(L10n l10n) => switch (this) {
     SpaceMuteLevel.all => l10n.spaceNotificationsAll,
     SpaceMuteLevel.mentions => l10n.spaceNotificationsMentions,
-    SpaceMuteLevel.mute => l10n.spaceNotificationsMute,
+    SpaceMuteLevel.mute => l10n.mute,
   };
 
   IconData get icon => switch (this) {
@@ -28,59 +29,40 @@ extension SpaceMuteLevelL10n on SpaceMuteLevel {
 String spaceLevelLabel(L10n l10n, SpaceMuteLevel? level) =>
     level?.label(l10n) ?? l10n.spaceNotificationsCustom;
 
-Future<void> showSpaceNotificationMenu(
-  BuildContext context,
-  Room space,
-  Offset globalPosition,
-) async {
+Future<SpaceMuteLevel?> showNotificationLevelPicker(
+  BuildContext context, {
+  required SpaceMuteLevel? current,
+  String? description,
+}) {
   final l10n = L10n.of(context);
-  final service = SpaceMuteService.of(space.client);
-  final current = service.spaceLevel(space.id);
-  final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-  final theme = Theme.of(context);
-  final level = await showMenu<SpaceMuteLevel>(
+  return showModalActionPopup<SpaceMuteLevel>(
     context: context,
-    position: RelativeRect.fromRect(
-      globalPosition & const Size(1, 1),
-      Offset.zero & overlay.size,
-    ),
-    items: [
-      PopupMenuItem<SpaceMuteLevel>(
-        enabled: false,
-        child: Text(
-          l10n.spaceNotificationsCurrent(spaceLevelLabel(l10n, current)),
-          style: TextStyle(color: theme.colorScheme.secondary),
-        ),
-      ),
+    title: l10n.notifications,
+    message: [
+      l10n.spaceNotificationsCurrent(spaceLevelLabel(l10n, current)),
+      ?description,
+    ].join('\n'),
+    cancelLabel: l10n.cancel,
+    actions: [
       for (final option in SpaceMuteLevel.values)
-        PopupMenuItem(
+        AdaptiveModalAction(
+          label: option.label(l10n),
           value: option,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(option.icon),
-              const SizedBox(width: 12),
-              Text(option.label(l10n)),
-              if (option == current) ...[
-                const SizedBox(width: 12),
-                const Icon(Icons.check, size: 18),
-              ],
-            ],
-          ),
+          icon: Icon(option == current ? Icons.check : option.icon),
+          isDefaultAction: option == current,
         ),
     ],
   );
-  if (level == null || !context.mounted) return;
-  await showSpaceMuteProgress(context, space, level);
 }
 
 Future<void> showSpaceNotificationDialog(
   BuildContext context,
   Room space,
 ) async {
-  final level = await showAdaptiveDialog<SpaceMuteLevel>(
-    context: context,
-    builder: (_) => _SpaceLevelDialog(space: space),
+  final level = await showNotificationLevelPicker(
+    context,
+    current: SpaceMuteService.of(space.client).spaceLevel(space.id),
+    description: L10n.of(context).spaceNotificationsDescription,
   );
   if (level == null || !context.mounted) return;
   await showSpaceMuteProgress(context, space, level);
@@ -95,72 +77,6 @@ Future<void> showSpaceMuteProgress(
   barrierDismissible: false,
   builder: (_) => SpaceMuteProgressDialog(space: space, level: level),
 );
-
-class _SpaceLevelDialog extends StatelessWidget {
-  final Room space;
-
-  const _SpaceLevelDialog({required this.space});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final theme = Theme.of(context);
-    final service = SpaceMuteService.of(space.client);
-    return ValueListenableBuilder<int>(
-      valueListenable: service.revision,
-      builder: (context, _, _) {
-        final current = service.spaceLevel(space.id);
-        return AlertDialog(
-          title: Text(l10n.spaceNotifications),
-          content: SizedBox(
-            width: 360,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    space.getLocalizedDisplayname(MatrixLocals(l10n)),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.spaceNotificationsCurrent(
-                      spaceLevelLabel(l10n, current),
-                    ),
-                    style: TextStyle(color: theme.colorScheme.secondary),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final option in SpaceMuteLevel.values)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(option.icon),
-                      title: Text(option.label(l10n)),
-                      trailing: option == current
-                          ? Icon(Icons.check, color: theme.colorScheme.primary)
-                          : null,
-                      onTap: () => Navigator.of(context).pop(option),
-                    ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.spaceNotificationsDescription,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            AdaptiveDialogAction(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.close),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
 
 class SpaceMuteProgressDialog extends StatefulWidget {
   final Room space;
