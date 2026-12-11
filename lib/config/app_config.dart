@@ -39,11 +39,10 @@ abstract class AppConfig {
   static const String sourceCodeUrl = 'https://github.com/basilelt/hairychat';
   static const String supportUrl =
       'https://github.com/basilelt/hairychat/issues';
-  static const String changelogUrl = 'https://fluffychat.im/changelog/';
+  static const String changelogUrl =
+      'https://github.com/basilelt/hairychat/releases';
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/basilelt/hairychat/releases/latest';
-  static const String helpUrl =
-      'https://ko-fi.com/post/How-can-I-support-FluffyChat-J2G325WE6I';
 
   static const Set<String> defaultReactions = {'👍', '❤️', '😂', '😮', '😢'};
 
