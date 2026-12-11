@@ -2547,7 +2547,6 @@
     },
     "createNewChat": "Yeni sohbet oluştur",
     "reset": "Sıfırla",
-    "supportFluffyChat": "FluffyChat'i destekle",
     "support": "Destek",
     "setLowPriority": "Düşük öncelikli yap",
     "unsetLowPriority": "Düşük önceliği kaldır",
@@ -2772,8 +2771,6 @@
         }
     },
     "compressingVideo": "Video sıkıştırılıyor...",
-    "shareCrashReports": "Çökme raporlarını paylaş",
-    "shareCrashReportsDescription": "Çökme raporları geliştiricilerle otomatik olarak paylaşılsın mı?",
     "countActiveCallMembers": "{count} etkin arama katılımcısı",
     "@countActiveCallMembers": {
         "placeholders": {

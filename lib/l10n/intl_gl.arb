@@ -2490,7 +2490,6 @@
     },
     "createNewChat": "Crear nova conversa",
     "reset": "Restablecer",
-    "supportFluffyChat": "Apoia a FluffyChat",
     "support": "Axuda",
     "setLowPriority": "Establecer prioridade baixa",
     "unsetLowPriority": "Non establecer prioridade baixa",
@@ -2765,8 +2764,6 @@
         }
     },
     "compressingVideo": "Comprimindo o vídeo…",
-    "shareCrashReports": "Compartir informe dos fallos",
-    "shareCrashReportsDescription": "Compartir automaticamente coas desenvolvedoras os informes dos fallos?",
     "countActiveCallMembers": "{count} participantes na chamada activa",
     "@countActiveCallMembers": {
         "placeholders": {

@@ -99,12 +99,8 @@ class SpacesNavigationRail extends StatelessWidget {
                           toolTip: displayname,
                           isSelected: activeSpaceId == space.id,
                           onTap: () => onGoToSpaceId(allSpaces[i].id),
-                          onContextMenu: (position) =>
-                              showSpaceNotificationMenu(
-                                context,
-                                space,
-                                position,
-                              ),
+                          onContextMenu: (_) =>
+                              showSpaceNotificationDialog(context, space),
                           unreadBadgeFilter: (room) =>
                               spaceChildrenIds.contains(room.id),
                           icon: SpaceMutedBadge(

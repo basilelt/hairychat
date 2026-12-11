@@ -2498,7 +2498,6 @@
     },
     "createNewChat": "Crear nuevo chat",
     "reset": "Resetear",
-    "supportFluffyChat": "Apoyar FluffyChat",
     "support": "Apoyar",
     "setLowPriority": "Colocar baja prioridad",
     "unsetLowPriority": "Desactivar baja prioridad",
@@ -2788,8 +2787,6 @@
     "doubleTapToReact": "Toca dos veces para reaccionar",
     "doubleTapToReactDescription": "Toca dos veces un mensaje para reaccionar en lugar de seleccionar texto",
     "doubleTapReaction": "Reacción con doble toque",
-    "shareCrashReports": "Compartir informes de fallos",
-    "shareCrashReportsDescription": "¿Compartir automáticamente los informes de fallos con los desarrolladores?",
     "countActiveCallMembers": "{count} participantes activos en la llamada",
     "@countActiveCallMembers": {
         "placeholders": {

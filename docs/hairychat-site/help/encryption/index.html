@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>End-to-end encryption - HairyChat</title>
+<link rel="icon" href="../../favicon.png">
+<style>
+body{font-family:system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;line-height:1.6;color:#1b1b2f}
+a{color:#5625ba}
+@media(prefers-color-scheme:dark){body{background:#14102b;color:#eee}a{color:#a99cff}}
+</style>
+</head>
+<body>
+<h1>End-to-end encryption</h1>
+<p>HairyChat uses Matrix end-to-end encryption (Olm and Megolm). Only the devices in an encrypted chat can read its messages, not your homeserver.</p>
+<h2>Encrypting a chat</h2>
+<p>Open the chat details, then Encryption, and switch on "Encrypt this chat". Matrix does not allow turning encryption off again once it is on. Many servers and clients encrypt direct chats by default.</p>
+<h2>Chat backup and recovery</h2>
+<p>Messages are encrypted with keys stored on your devices. If you lose all devices you would lose these keys, so set up Chat backup: Settings, switch on "Chat backup", then follow the steps. HairyChat creates a recovery key and an optional passphrase and uploads your encryption keys, encrypted, to your homeserver.</p>
+<ul>
+<li>Store the recovery key somewhere safe. Without it, or the passphrase, the backup cannot be unlocked.</li>
+<li>On a new device or after signing in again, unlock the backup with the passphrase or recovery key (or the recovery key file) to read old messages.</li>
+<li>"Reset" in the unlock screen creates a fresh identity and makes the old backup unusable.</li>
+</ul>
+<h2>Verifying other people and devices</h2>
+<p>Verification confirms that you are talking to the right person and that nobody swapped a key.</p>
+<ul>
+<li>In a direct chat, open the chat details, Encryption, and tap "Start Verification". Both sides compare emojis or a number.</li>
+<li>For your own other devices, open Settings, Devices, pick the device and verify it. Verifying your own devices lets them share keys.</li>
+</ul>
+<p>The chat's Encryption page also lists each member with their number of devices and verification state.</p>
+<p><a href="../">Back</a></p>
+</body>
+</html>

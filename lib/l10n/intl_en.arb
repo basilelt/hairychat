@@ -2806,7 +2806,6 @@
     },
     "createNewChat": "Create new chat",
     "reset": "Reset",
-    "supportFluffyChat": "Support FluffyChat",
     "support": "Support",
     "setLowPriority": "Set low priority",
     "unsetLowPriority": "Unset low priority",
@@ -3014,8 +3013,8 @@
     "doubleTapToReact": "Double-tap to react",
     "doubleTapToReactDescription": "Double-tap a message to react instead of selecting text",
     "doubleTapReaction": "Double-tap reaction",
-    "shareCrashReports": "Share crash reports",
-    "shareCrashReportsDescription": "Automatically share crash reports with the developers?",
+    "offerErrorReports": "Offer error reports",
+    "offerErrorReportsDescription": "When an unexpected error occurs, show its details and an option to open a pre-filled GitHub issue. Nothing is sent automatically.",
     "countActiveCallMembers": "{count} active call members",
     "@countActiveCallMembers": {
         "placeholders": {

@@ -2493,7 +2493,6 @@
     },
     "createNewChat": "Loo uus vestlus",
     "reset": "Lähtesta",
-    "supportFluffyChat": "Toeta FluffyChati",
     "support": "Toeta meid",
     "setLowPriority": "Märgi vähetähtsaks",
     "unsetLowPriority": "Eemalda märkimine vähetähtsaks",
@@ -2768,8 +2767,6 @@
         }
     },
     "compressingVideo": "Pakime videot väiksemaks...",
-    "shareCrashReports": "Jaga krahhilogisid",
-    "shareCrashReportsDescription": "Kas jagad rakenduse kokkujooksmise aruandeid automaatselt arendajatega?",
     "countActiveCallMembers": "Pooleliolevas kõnes on {count} osalejat",
     "@countActiveCallMembers": {
         "placeholders": {

@@ -11,10 +11,10 @@ import 'package:fluffychat/pages/settings/settings.dart';
 import 'package:fluffychat/pages/space_mute/space_mute_ui.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/room_mute.dart';
 import 'package:fluffychat/utils/verified_room_extension.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/chat_settings_popup_menu.dart';
-import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:flutter_linkify/flutter_linkify.dart';
@@ -293,28 +293,12 @@ class ChatDetailsView extends StatelessWidget {
                                   label: L10n.of(context).spaceNotifications,
                                   icon: Icons.notifications_outlined,
                                 )
-                              else if (room.pushRuleState ==
-                                  PushRuleState.notify)
-                                _MainChatDetailsButton(
-                                  onPressed: () => showFutureLoadingDialog(
-                                    context: context,
-                                    future: () => room.setPushRuleState(
-                                      PushRuleState.mentionsOnly,
-                                    ),
-                                  ),
-                                  label: L10n.of(context).mute,
-                                  icon: Icons.notifications_on_outlined,
-                                )
                               else
                                 _MainChatDetailsButton(
-                                  onPressed: () => showFutureLoadingDialog(
-                                    context: context,
-                                    future: () => room.setPushRuleState(
-                                      PushRuleState.notify,
-                                    ),
-                                  ),
-                                  label: L10n.of(context).unmuteChat,
-                                  icon: Icons.notifications_off_outlined,
+                                  onPressed: () =>
+                                      room.pickNotificationLevel(context),
+                                  label: room.muteActionLabel(L10n.of(context)),
+                                  icon: room.muteActionIcon,
                                 ),
                             ],
                           ),

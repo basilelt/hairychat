@@ -80,8 +80,8 @@ class SettingsSecurityView extends StatelessWidget {
                     setting: AppSettings.sendPublicReadReceipts,
                   ),
                   SettingsSwitchListTile.adaptive(
-                    title: L10n.of(context).shareCrashReports,
-                    subtitle: L10n.of(context).shareCrashReportsDescription,
+                    title: L10n.of(context).offerErrorReports,
+                    subtitle: L10n.of(context).offerErrorReportsDescription,
                     setting: AppSettings.autoSendErrorReports,
                     defaultValue: false,
                   ),

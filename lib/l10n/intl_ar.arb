@@ -2467,7 +2467,6 @@
     },
     "createNewChat": "إنشاء محادثة جديدة",
     "reset": "إعادة تعيين",
-    "supportFluffyChat": "ادعم FluffyChat",
     "support": "دعم",
     "setLowPriority": "حدد أولوية منخفضة",
     "unsetLowPriority": "إلغاء تعيين الأولوية المنخفضة",
@@ -2749,8 +2748,6 @@
     "selectCamera": "إختيار الكاميرا",
     "selectMicrophone": "إختيار الميكروفون",
     "incomingCall": "مكالمة واردة",
-    "shareCrashReports": "مشاركة تقارير الأعطال",
-    "shareCrashReportsDescription": "مشاركة تقارير الأعطال تلقائيًا مع المطورين؟",
     "countActiveCallMembers": "‏{count} أعضاء نشطون في المكالمة",
     "@countActiveCallMembers": {
         "placeholders": {

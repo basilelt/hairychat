@@ -2496,7 +2496,6 @@
     },
     "createNewChat": "Opprett ny chat",
     "reset": "Nullstill",
-    "supportFluffyChat": "Støtt FluffyChat",
     "support": "Støtte",
     "setLowPriority": "Sett lav prioritet",
     "unsetLowPriority": "Fjern lav prioritet",
@@ -2772,8 +2771,6 @@
         }
     },
     "compressingVideo": "Komprimerer video...",
-    "shareCrashReports": "Del krasjrapporter",
-    "shareCrashReportsDescription": "Dele automatisk krasjrapporter med utviklerne?",
     "shareCrashReportsPrompt": "Vil du dele krasjrapporter automatisk med utviklerne? Les mer på {url} om hvilke data som deles.",
     "@shareCrashReportsPrompt": {
         "placeholders": {

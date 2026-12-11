@@ -15,6 +15,7 @@ import 'package:fluffychat/pages/space_mute/space_mute_ui.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/problem_report/report_trace.dart';
+import 'package:fluffychat/utils/room_mute.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/utils/string_color.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
@@ -253,13 +254,13 @@ class _SpaceViewState extends State<SpaceView> {
                 Icon(
                   room.pushRuleState == PushRuleState.notify
                       ? Icons.notifications_off_outlined
-                      : Icons.notifications_on_outlined,
+                      : room.muteActionIcon,
                 ),
                 const SizedBox(width: 12),
                 Text(
                   room.pushRuleState == PushRuleState.notify
                       ? L10n.of(context).muteChat
-                      : L10n.of(context).unmuteChat,
+                      : room.muteActionLabel(L10n.of(context)),
                 ),
               ],
             ),
@@ -351,19 +352,13 @@ class _SpaceViewState extends State<SpaceView> {
           await showSpaceNotificationDialog(context, room);
           return;
         }
-        await showFutureLoadingDialog(
-          context: context,
-          future: () => room.setPushRuleState(PushRuleState.mentionsOnly),
-        );
+        await room.pickNotificationLevel(context);
       case SpaceChildAction.unmute:
         if (room!.isSpace) {
           await showSpaceNotificationDialog(context, room);
           return;
         }
-        await showFutureLoadingDialog(
-          context: context,
-          future: () => room.setPushRuleState(PushRuleState.notify),
-        );
+        await room.pickNotificationLevel(context);
       case SpaceChildAction.markAsUnread:
         await showFutureLoadingDialog(
           context: context,

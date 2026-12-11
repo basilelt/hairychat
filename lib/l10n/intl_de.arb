@@ -2498,7 +2498,6 @@
         "description": "This should be a very short string because there is not much space in the button!"
     },
     "createNewChat": "Neuen Chat erstellen",
-    "supportFluffyChat": "FluffyChat unterstützen",
     "support": "Unterstützen",
     "createNewTag": "Neuen tag erstellen",
     "tagName": "Tag-Name",
@@ -2778,8 +2777,6 @@
     "doubleTapToReact": "Doppeltippen, um zu reagieren",
     "doubleTapToReactDescription": "Doppeltippen auf eine Nachricht, um zu reagieren, statt um Text auszuwählen",
     "doubleTapReaction": "Doppeltippreaktion",
-    "shareCrashReports": "Absturzberichte teilen",
-    "shareCrashReportsDescription": "Absturzberichte automatisch mit den Entwicklern teilen?",
     "countActiveCallMembers": "{count} aktive Anrufteilnehmer",
     "@countActiveCallMembers": {
         "placeholders": {

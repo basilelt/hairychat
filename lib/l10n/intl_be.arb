@@ -2477,7 +2477,6 @@
     },
     "createNewChat": "Стварыць новы чат",
     "reset": "Скінуць",
-    "supportFluffyChat": "Падтрымаць FluffyChat",
     "support": "Падтрымаць",
     "setLowPriority": "Прызначыць нізкі прыярытэт",
     "unsetLowPriority": "Скасаваць нізкі прыярытэт",
@@ -2765,8 +2764,6 @@
     "doubleTapToReact": "Двайны націск для рэакцыі",
     "doubleTapToReactDescription": "Двайны націск на паведамленне, каб адрэагаваць замест выбару тэксту",
     "doubleTapReaction": "Рэакцыя пры двайным ціску",
-    "shareCrashReports": "Падзяліцца паведамленнем пра памылку",
-    "shareCrashReportsDescription": "Аўтаматычна дасылаць распрацоўшчыкам паведамленні пра памылкі?",
     "countActiveCallMembers": "{count} актыўных удзельнікаў выкліку",
     "@countActiveCallMembers": {
         "placeholders": {

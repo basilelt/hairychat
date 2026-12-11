@@ -2490,7 +2490,6 @@
     },
     "createNewChat": "Сделать новый чат",
     "reset": "Сброс",
-    "supportFluffyChat": "Поддержать FluffyChat",
     "support": "Поддержать",
     "setLowPriority": "Установить маленький приоритет",
     "unsetLowPriority": "Отменить низкий приоритет",
@@ -2769,8 +2768,6 @@
     "doubleTapToReact": "Двойное касание для реакции",
     "doubleTapToReactDescription": "Для реакции на сообщение дважды коснитесь его, вместо того чтобы выделять текст",
     "doubleTapReaction": "Двойное касание реакции",
-    "shareCrashReports": "Делиться отчетами о сбоях",
-    "shareCrashReportsDescription": "Автоматически отправлять отчеты о сбоях разработчикам?",
     "countActiveCallMembers": "{count} активные участники звонка",
     "@countActiveCallMembers": {
         "placeholders": {
