@@ -3253,5 +3253,35 @@
     "translationNoModels": "No language models installed yet.",
     "translationCatalogError": "Could not load the list of available languages.",
     "translationInstalled": "Installed languages",
-    "translationAvailable": "Available languages"
+    "translationAvailable": "Available languages",
+    "spaceNotifications": "Space notifications",
+    "spaceNotificationsAll": "All messages",
+    "spaceNotificationsMentions": "Mentions & keywords only",
+    "spaceNotificationsMute": "Mute space",
+    "spaceNotificationsCustom": "Custom",
+    "spaceNotificationsCurrent": "Currently: {level}",
+    "@spaceNotificationsCurrent": {
+        "type": "String",
+        "placeholders": {
+            "level": {
+                "type": "String"
+            }
+        }
+    },
+    "spaceNotificationsDescription": "Applies to every chat you joined in this space and its sub spaces. Chats you join later in a muted space are muted on this device. Unmuting restores each chat's previous setting.",
+    "spaceNotificationsUpdating": "Updating notification settings",
+    "spaceNotificationsProgress": "{done} of {total} chats",
+    "@spaceNotificationsProgress": {
+        "type": "String",
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "spaceNotificationsFailed": "Some chats could not be updated",
+    "spaceNotificationsFailedDescription": "These chats kept their previous setting:"
 }

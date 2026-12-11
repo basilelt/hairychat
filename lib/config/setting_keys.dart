@@ -101,7 +101,8 @@ enum AppSettings<T> {
   translationTarget<String>('chat.fluffy.translation_target', ''),
   translationWifiOnly<bool>('chat.fluffy.translation_wifi_only', true),
   translationRoomPrefs<String>('chat.fluffy.translation_rooms', '{}'),
-  reportLongPress<bool>('chat.hairy.report_long_press', false);
+  reportLongPress<bool>('chat.hairy.report_long_press', false),
+  spaceMuteRecords<String>('chat.hairy.space_mute_records', '');
 
   final String key;
   final T _defaultValue;

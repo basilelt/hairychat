@@ -8,6 +8,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_details/chat_details.dart';
 import 'package:fluffychat/pages/chat_details/participant_list_item.dart';
 import 'package:fluffychat/pages/settings/settings.dart';
+import 'package:fluffychat/pages/space_mute/space_mute_ui.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/verified_room_extension.dart';
@@ -283,7 +284,17 @@ class ChatDetailsView extends StatelessWidget {
                                 label: L10n.of(context).stickers,
                                 icon: Icons.emoji_emotions_outlined,
                               ),
-                              if (room.pushRuleState == PushRuleState.notify)
+                              if (room.isSpace)
+                                _MainChatDetailsButton(
+                                  onPressed: () => showSpaceNotificationDialog(
+                                    context,
+                                    room,
+                                  ),
+                                  label: L10n.of(context).spaceNotifications,
+                                  icon: Icons.notifications_outlined,
+                                )
+                              else if (room.pushRuleState ==
+                                  PushRuleState.notify)
                                 _MainChatDetailsButton(
                                   onPressed: () => showFutureLoadingDialog(
                                     context: context,

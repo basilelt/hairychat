@@ -11,6 +11,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat_list/active_call_indicator.dart';
 import 'package:fluffychat/pages/chat_list/unread_bubble.dart';
+import 'package:fluffychat/pages/space_mute/space_mute_ui.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/problem_report/report_trace.dart';
@@ -35,7 +36,7 @@ enum SpaceChildAction {
   leave,
 }
 
-enum SpaceActions { addChild, settings, leave }
+enum SpaceActions { addChild, notifications, settings, leave }
 
 class SpaceView extends StatefulWidget {
   final String spaceId;
@@ -184,6 +185,9 @@ class _SpaceViewState extends State<SpaceView> {
         await space?.postLoad();
         if (!mounted) return;
         context.push('/rooms/${widget.spaceId}/details');
+        break;
+      case SpaceActions.notifications:
+        if (space != null) await showSpaceNotificationDialog(context, space);
         break;
       case SpaceActions.addChild:
         context.go('/rooms/newgroup?space_id=${widget.spaceId}');
@@ -343,14 +347,22 @@ class _SpaceViewState extends State<SpaceView> {
         _nextBatch = null;
         return;
       case SpaceChildAction.mute:
+        if (room!.isSpace) {
+          await showSpaceNotificationDialog(context, room);
+          return;
+        }
         await showFutureLoadingDialog(
           context: context,
-          future: () => room!.setPushRuleState(PushRuleState.mentionsOnly),
+          future: () => room.setPushRuleState(PushRuleState.mentionsOnly),
         );
       case SpaceChildAction.unmute:
+        if (room!.isSpace) {
+          await showSpaceNotificationDialog(context, room);
+          return;
+        }
         await showFutureLoadingDialog(
           context: context,
-          future: () => room!.setPushRuleState(PushRuleState.notify),
+          future: () => room.setPushRuleState(PushRuleState.notify),
         );
       case SpaceChildAction.markAsUnread:
         await showFutureLoadingDialog(
@@ -455,6 +467,15 @@ class _SpaceViewState extends State<SpaceView> {
                                     ),
                                   ),
                                 ),
+                              PopupMenuItem(
+                                value: SpaceActions.notifications,
+                                child: ListTile(
+                                  leading: Icon(Icons.notifications_outlined),
+                                  title: Text(
+                                    L10n.of(context).spaceNotifications,
+                                  ),
+                                ),
+                              ),
                               PopupMenuItem(
                                 value: SpaceActions.settings,
                                 child: ListTile(
