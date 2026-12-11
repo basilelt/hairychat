@@ -33,6 +33,8 @@ class RecordedNotification {
 class FakeNotificationsPlugin implements FlutterLocalNotificationsPlugin {
   final shown = <RecordedNotification>[];
   var cancelledAll = false;
+  final cancelled = <int>[];
+  var active = <ActiveNotification>[];
 
   @override
   Future<void> show({
@@ -47,7 +49,13 @@ class FakeNotificationsPlugin implements FlutterLocalNotificationsPlugin {
   Future<void> cancelAll() async => cancelledAll = true;
 
   @override
-  Future<List<ActiveNotification>> getActiveNotifications() async => [];
+  Future<List<ActiveNotification>> getActiveNotifications() async => active;
+
+  @override
+  Future<void> cancel({required int id, String? tag}) async {
+    cancelled.add(id);
+    active = active.where((n) => n.id != id).toList();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -279,4 +287,25 @@ void main() {
     );
     expect(plugin.cancelledAll, isTrue);
   });
+
+  check(
+    'h) clearing push with flat unread=0 in background cancels client',
+    () async {
+      final s = await setUpScenario(encrypted: false, bobSyncsMessage: false);
+      final plugin = FakeNotificationsPlugin()
+        ..active = [
+          ActiveNotification(
+            id: 1,
+            groupKey: s.bob.clientName,
+            payload: '${s.bob.clientName}|${s.roomId}|${s.eventId}',
+          ),
+        ];
+      await pushHelper(
+        PushNotification.fromJson({'unread': '0', 'devices': []}),
+        l10n: await L10n.delegate.load(const Locale('en')),
+        flutterLocalNotificationsPlugin: plugin,
+      );
+      expect(plugin.cancelled, contains(1));
+    },
+  );
 }
