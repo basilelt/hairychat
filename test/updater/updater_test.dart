@@ -97,6 +97,17 @@ void main() {
   });
 
   group('ReleaseInfo', () {
+    test('plainNotes strips markdown syntax', () {
+      final r = ReleaseInfo.fromJson({
+        ...releaseJson(),
+        'body':
+            "## What's Changed\r\n* **Voice** fixes by @someone in [#12](https://example.com/12)\r\n\r\n\r\n\r\n**Full Changelog**: `v1...v2`",
+      })!;
+      expect(
+        r.plainNotes,
+        "What's Changed\n• Voice fixes by @someone in #12\n\nFull Changelog: v1...v2",
+      );
+    });
     test('drops prereleases, drafts and bad tags', () {
       expect(ReleaseInfo.fromJson(releaseJson(prerelease: true)), isNull);
       expect(

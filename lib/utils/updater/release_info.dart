@@ -62,6 +62,15 @@ class ReleaseInfo {
 
   String get versionString => tag.replaceFirst(RegExp('^v'), '');
 
+  String get plainNotes => notes
+      .replaceAll('\r\n', '\n')
+      .replaceAllMapped(RegExp(r'!?\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+      .replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '')
+      .replaceAll(RegExp(r'^\s*[-*+]\s+', multiLine: true), '• ')
+      .replaceAll(RegExp(r'(\*\*|__|`)'), '')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+
   /// Returns null for drafts, prereleases and anything unparseable.
   static ReleaseInfo? fromJson(Object? json) {
     if (json is! Map) return null;

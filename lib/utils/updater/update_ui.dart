@@ -114,9 +114,9 @@ abstract class UpdateUi {
           width: 420,
           child: SingleChildScrollView(
             child: SelectableText(
-              release.notes.trim().isEmpty
+              release.plainNotes.isEmpty
                   ? l10n.hairyUpdateNoNotes
-                  : release.notes.trim(),
+                  : release.plainNotes,
             ),
           ),
         ),
