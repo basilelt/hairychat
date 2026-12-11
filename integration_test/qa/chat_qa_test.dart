@@ -171,11 +171,10 @@ void main() {
     }
 
     Future<void> bottom() async {
-      final list = find.byType(Scrollable).first;
-      for (var i = 0; i < 3; i++) {
-        await t.fling(list, const Offset(0, -500), 3000);
-        await pumpFor(t, const Duration(milliseconds: 300));
-      }
+      final fab = find.byIcon(Icons.arrow_downward_outlined);
+      if (fab.evaluate().isEmpty) return;
+      await t.tap(fab.first);
+      await pumpFor(t, const Duration(seconds: 1));
     }
 
     Future<void> dismiss() async {
@@ -379,7 +378,7 @@ void main() {
         await bottom();
         await t.longPress(find.text('Edited by QA').first);
         await pumpFor(t, const Duration(milliseconds: 800));
-        await t.tap(find.byTooltip('Remove message').first);
+        await t.tap(find.byTooltip('Redact message').first);
         await pumpFor(t, const Duration(seconds: 1));
         await shot(t, '57-delete-dialog');
         await dismiss();
@@ -466,7 +465,6 @@ void main() {
         await shot(t, '96-sweep-picker');
         await t.tap(find.byTooltip('Emojis'));
         await pumpFor(t, const Duration(milliseconds: 500));
-        await bottom();
         await t.longPress(find.textContaining('Hey @alice').first);
         await pumpFor(t, const Duration(milliseconds: 800));
         await shot(t, '96-sweep-select');
