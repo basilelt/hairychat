@@ -89,7 +89,7 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "chat.fluffy" "\0"
+            VALUE "CompanyName", "basilelt" "\0"
             VALUE "FileDescription", "HairyChat" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "HairyChat" "\0"
