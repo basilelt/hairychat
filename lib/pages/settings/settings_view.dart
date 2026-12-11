@@ -10,6 +10,7 @@ import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/utils/fluffy_share.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/transcription/transcription_provider.dart';
+import 'package:fluffychat/utils/updater/update_settings_tiles.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -286,6 +287,7 @@ class SettingsView extends StatelessWidget {
               title: Text(L10n.of(context).about),
               onTap: () => PlatformInfos.showDialog(context),
             ),
+            const UpdateSettingsTiles(),
             Divider(color: theme.dividerColor),
             ListTile(
               leading: const Icon(Icons.logout_outlined),
