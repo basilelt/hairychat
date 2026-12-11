@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:matrix/matrix.dart';
@@ -128,7 +129,10 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
 
   final secureStorage = cipher == null
       ? null
-      : FlutterSecureStorage(iOptions: iosOptions);
+      : FlutterSecureStorage(
+          iOptions: iosOptions,
+          mOptions: macOsStorageOptions,
+        );
 
   return await MatrixSdkDatabase.init(
     clientName,

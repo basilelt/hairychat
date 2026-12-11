@@ -16,6 +16,7 @@ import 'package:fluffychat/utils/notifications/notification_background_handler.d
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/problem_report/lag_recorder.dart';
 import 'package:fluffychat/utils/problem_report/log_buffer.dart';
+import 'package:fluffychat/utils/secure_storage.dart';
 import 'package:fluffychat/utils/start_push_foreground_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -125,13 +126,13 @@ Future<void> startGui(List<Client> clients, SharedPreferences store) async {
   var useBiometrics = false;
   if (PlatformInfos.supportsAppLock) {
     try {
-      pin = await const FlutterSecureStorage().read(
-        key: 'chat.fluffy.app_lock',
-      );
+      const storage = FlutterSecureStorage(mOptions: macOsStorageOptions);
+      pin = await readWithMacKeychainMigration(storage, 'chat.fluffy.app_lock');
       useBiometrics =
-          (await const FlutterSecureStorage().read(
-            key: 'chat.fluffy.use_biometrics',
-          )) ==
+          await readWithMacKeychainMigration(
+            storage,
+            'chat.fluffy.use_biometrics',
+          ) ==
           'true';
     } catch (e, s) {
       Logs().d('Unable to read PIN from Secure storage', e, s);

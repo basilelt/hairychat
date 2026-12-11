@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/utils/secure_storage.dart';
 import 'package:fluffychat/widgets/lock_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
@@ -81,19 +82,17 @@ class AppLock extends State<AppLockWidget> with WidgetsBindingObserver {
   bool get isLocked => _isLocked;
 
   Future<void> changeUseBiometrics(bool useBiometrics) async {
-    await const FlutterSecureStorage().write(
-      key: 'chat.fluffy.use_biometrics',
-      value: useBiometrics.toString(),
-    );
+    await const FlutterSecureStorage(
+      mOptions: macOsStorageOptions,
+    ).write(key: 'chat.fluffy.use_biometrics', value: useBiometrics.toString());
     _useBiometrics = useBiometrics;
     return;
   }
 
   Future<void> changePincode(String? pincode) async {
-    await const FlutterSecureStorage().write(
-      key: 'chat.fluffy.app_lock',
-      value: pincode,
-    );
+    await const FlutterSecureStorage(
+      mOptions: macOsStorageOptions,
+    ).write(key: 'chat.fluffy.app_lock', value: pincode);
     _pincode = pincode;
     return;
   }

@@ -33,8 +33,12 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         var engine: FlutterEngine? = null
         fun provideEngine(context: Context): FlutterEngine {
-            val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)
+            val existing = engine
+            val eng = existing ?: FlutterEngine(context, emptyArray(), true, false)
             engine = eng
+            if (existing == null) {
+                UpdaterChannel.register(context, eng)
+            }
             // audio_service rejects any engine that is not the one cached under its id.
             FlutterEngineCache.getInstance().put(AudioServicePlugin.getFlutterEngineId(), eng)
             return eng
