@@ -43,8 +43,17 @@ class SpacesNavigationRail extends StatelessWidget {
               .where((s) => s.hasRoomUpdate)
               .rateLimit(const Duration(seconds: 1)),
           builder: (context, _) {
-            final allSpaces = client.rooms
+            final joinedSpaces = client.rooms
                 .where((room) => room.isSpace && room.membership == .join)
+                .toList();
+            final nestedIds = {
+              for (final space in joinedSpaces)
+                for (final child in space.spaceChildren)
+                  if (child.roomId != null && child.roomId != space.id)
+                    child.roomId!,
+            };
+            final allSpaces = joinedSpaces
+                .where((space) => !nestedIds.contains(space.id))
                 .toList();
 
             return SizedBox(
