@@ -24,11 +24,11 @@ abstract class AppConfig {
   static const double columnWidth = 360.0;
 
   static const String enablePushTutorial =
-      'https://ko-fi.com/post/How-can-I-get-Push-Notifications-without-Google-N7Q825URG6?fromEditor=true';
+      'https://basilelt.github.io/hairychat/help/push/';
   static const String encryptionTutorial =
-      'https://ko-fi.com/post/How-to-use-end-to-end-encryption-in-FluffyChat-A5O725WDR5';
+      'https://basilelt.github.io/hairychat/help/encryption/';
   static const String howDoIGetStickersTutorial =
-      'https://ko-fi.com/post/How-to-add-a-sticker-pack-to-FluffyChat-N4N01OXATI';
+      'https://basilelt.github.io/hairychat/help/stickers/';
   static const String appId = 'io.github.basilelt.hairychat';
   static const String appOpenUrlScheme = 'io.github.basilelt.hairychat';
   static const String appSsoUrlScheme = 'io.github.basilelt.hairychat.auth';

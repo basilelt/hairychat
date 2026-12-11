@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Push notifications - HairyChat</title>
+<link rel="icon" href="../../favicon.png">
+<style>
+body{font-family:system-ui,sans-serif;max-width:42rem;margin:3rem auto;padding:0 1rem;line-height:1.6;color:#1b1b2f}
+a{color:#5625ba}
+@media(prefers-color-scheme:dark){body{background:#14102b;color:#eee}a{color:#a99cff}}
+</style>
+</head>
+<body>
+<h1>Push notifications</h1>
+<p>HairyChat gets notified of new messages through a Matrix push gateway. The gateway only receives the room and event ID, never the message text: HairyChat then fetches and decrypts the event itself.</p>
+<h2>Android</h2>
+<p>There are two ways to receive push on Android.</p>
+<h3>UnifiedPush (no Google services)</h3>
+<ol>
+<li>Install a UnifiedPush distributor app, for example ntfy, from F-Droid or your app store.</li>
+<li>Open HairyChat, go to Settings, Notifications, and pick the distributor under "Unified Push distributors".</li>
+</ol>
+<p>HairyChat registers with the distributor and uses its endpoint if it runs a Matrix gateway, otherwise the public UnifiedPush Matrix gateway.</p>
+<h3>Firebase Cloud Messaging (FCM)</h3>
+<p>Only builds that include Firebase support can use FCM; Settings, Notifications says "This build does not support firebase cloud messaging" otherwise. With an FCM build, enter the URL of your push gateway in Settings, Notifications, under "Push gateway URL" (shown as "Push gateway not set" until you do). The gateway must accept the app ID <code>io.github.basilelt.hairychat.*</code> and hold the credentials of the Firebase project the build was made with. Some release builds ship with a default gateway already filled in.</p>
+<p>If notifications are late or missing, check that the app is not battery-restricted (Android settings, Apps, HairyChat, Battery, Unrestricted).</p>
+<h2>iOS</h2>
+<p>The sideloaded IPA has no push notification support: free Apple IDs cannot use the notification extension, and there is no APNs. Notifications therefore only arrive while the app is running. The "with-extensions" IPA keeps the extensions for paid developer accounts.</p>
+<h2>Desktop (Windows, Linux, macOS)</h2>
+<p>There is no push gateway on desktop. HairyChat shows notifications from its own sync connection, so it has to keep running. On macOS, Settings, Notifications offers "Keep running when the window is closed" and "Launch at login".</p>
+<h2>Notification rules</h2>
+<p>Settings, Notifications also lists your account's push rules, which you can turn on or off. Per chat, the notification sheet lets you choose all messages, mentions only or mute.</p>
+<p>Developer details: <a href="https://github.com/basilelt/hairychat/blob/main/docs/push-debugging.md">push debugging notes</a>.</p>
+<p><a href="../">Back</a></p>
+</body>
+</html>

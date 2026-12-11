@@ -42,8 +42,7 @@ description: |
   FluffyChat is a non-profit project based on open standards and driven entirely by volunteers. Infrastructure is funded by donations, and participation is open to everyone.
 
   Join the community: https://matrix.to/#/#fluffy-space:matrix.org
-  Website: http://fluffychat.im
-  Microblog: https://troet.cafe/@krille
+  Website: https://basilelt.github.io/hairychat
 
 grade: stable
 confinement: strict
