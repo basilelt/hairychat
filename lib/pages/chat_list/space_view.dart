@@ -251,11 +251,7 @@ class _SpaceViewState extends State<SpaceView> {
             child: Row(
               mainAxisSize: .min,
               children: [
-                Icon(
-                  room.pushRuleState == PushRuleState.notify
-                      ? Icons.notifications_off_outlined
-                      : room.muteActionIcon,
-                ),
+                Icon(room.muteActionIcon),
                 const SizedBox(width: 12),
                 Text(
                   room.pushRuleState == PushRuleState.notify
@@ -636,10 +632,12 @@ class _SpaceViewState extends State<SpaceView> {
                                     if (joinedRoom != null &&
                                         joinedRoom.pushRuleState !=
                                             PushRuleState.notify)
-                                      const Padding(
-                                        padding: EdgeInsets.only(left: 4.0),
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          left: 4.0,
+                                        ),
                                         child: Icon(
-                                          Icons.notifications_off_outlined,
+                                          joinedRoom.notificationLevel.icon,
                                           size: 16,
                                         ),
                                       ),

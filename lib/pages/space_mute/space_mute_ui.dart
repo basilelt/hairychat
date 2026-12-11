@@ -249,7 +249,7 @@ class SpaceMutedBadge extends StatelessWidget {
                   border: Border.all(color: theme.dividerColor),
                 ),
                 child: Icon(
-                  Icons.notifications_off_outlined,
+                  service.spaceLevel(space.id)!.icon,
                   size: 14,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
