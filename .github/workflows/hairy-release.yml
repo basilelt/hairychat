@@ -346,11 +346,11 @@ jobs:
           cat > notes.md <<'NOTES'
           Install notes
 
-          - Android: install the APK matching your device (arm64-v8a for most phones) or the universal one. Push uses UnifiedPush; FCM only if this build bundled it.
+          - Android: install the universal APK. Push uses UnifiedPush; FCM only if this build bundled it.
           - iOS: sideload the .ipa with SideStore (source in the repository README). The sideload IPA has the share and notification extensions removed. Free Apple ID limits apply: 7 day re-sign, 3 active apps, no push notifications.
           - macOS: ad-hoc signed, not notarized (Apple Silicon only). Open the .dmg or unzip, drag HairyChat.app to Applications, then run xattr -dr com.apple.quarantine /Applications/HairyChat.app. Messages only arrive while the app is running; closing the window keeps it syncing in the background (Settings, Notifications).
           - Windows: run HairyChat-<version>-windows-x64-setup.exe (per-user, no admin rights; unsigned, so SmartScreen may warn: More info, Run anyway) or unzip the portable zip.
-          - Linux: x64 and arm64 builds. Make the .AppImage executable and run it, or extract the tarball and run the bundled executable. Needs GTK 3 and libsecret on the host.
+          - Linux: x64 and arm64 builds. Make the .AppImage executable and run it, or extract the tarball and run the bundled executable. Needs GTK 3, libsecret, WebKitGTK 4.1 and libmpv2 on the host (the AppImage bundles libmpv).
           NOTES
       - name: Create release
         env:
@@ -391,7 +391,8 @@ jobs:
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/HairyChat-$VERSION.ipa"
           size=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"HairyChat-$VERSION.ipa\") | .size")
           date=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .published_at)
-          min_os=$(grep -m1 -o 'IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*' ios/Runner.xcodeproj/project.pbxproj | awk '{print $3}')
+          gh release download "$TAG" --pattern "HairyChat-$VERSION.ipa" --dir "$RUNNER_TEMP"
+          min_os=$(unzip -p "$RUNNER_TEMP/HairyChat-$VERSION.ipa" Payload/Runner.app/Info.plist | python3 -c 'import plistlib,sys; print(plistlib.load(sys.stdin.buffer)["MinimumOSVersion"])')
 
           work=$RUNNER_TEMP/sidestore
           rm -rf "$work"

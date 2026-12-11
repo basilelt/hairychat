@@ -69,10 +69,5 @@ Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 Name: "{autoprograms}\HairyChat"; Filename: "{app}\fluffychat.exe"
 Name: "{autodesktop}\HairyChat"; Filename: "{app}\fluffychat.exe"; Tasks: desktopicon
 
-[Registry]
-Root: HKCU; Subkey: "Software\Classes\matrix"; ValueType: string; ValueData: "URL:Matrix"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\matrix"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCU; Subkey: "Software\Classes\matrix\shell\open\command"; ValueType: string; ValueData: """{app}\fluffychat.exe"" ""%1"""
-
 [Run]
 Filename: "{app}\fluffychat.exe"; Description: "{cm:LaunchProgram,HairyChat}"; Flags: nowait postinstall skipifsilent

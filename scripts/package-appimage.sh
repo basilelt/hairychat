@@ -30,13 +30,28 @@ else
   cp "$root/assets/logo/img/logo.png" "$icon"
 fi
 mkdir -p "$appdir/usr/bin/lib"
+compat="$appdir/usr/bin/lib/compat"
+mkdir -p "$compat"
+system_libs='^(libc|libm|libdl|librt|libpthread|libresolv|libutil|libgcc_s|libstdc\+\+|libGL.*|libEGL|libOpenGL|libgbm|libdrm.*|libvulkan)\.so'
 for lib in $(ldconfig -p | awk '/libmpv\.so\.[0-9]+ / {print $NF}' | sort -u); do
-  cp -L "$lib" "$appdir/usr/bin/lib/"
+  cp -L "$lib" "$compat/"
+  ldd "$lib" | awk '/=> \// {print $3}' | while read -r dep; do
+    if ! basename "$dep" | grep -Eq "$system_libs"; then cp -Ln "$dep" "$compat/"; fi
+  done
 done
 cp "$icon" "$appdir/io.github.basilelt.hairychat.png"
 cat >"$appdir/AppRun" <<'RUN'
 #!/bin/sh
 here="$(dirname "$(readlink -f "$0")")"
+compat="$here/usr/bin/lib/compat"
+stage="${XDG_RUNTIME_DIR:-/tmp}/hairychat-compat-$(id -u)"
+mkdir -p "$stage"
+(/sbin/ldconfig -p 2>/dev/null || ldconfig -p 2>/dev/null) | awk 'NR>1 {print $1}' | sort -u > "$stage/.host"
+for f in "$compat"/*; do
+  n="${f##*/}"
+  if grep -qxF "$n" "$stage/.host"; then rm -f "$stage/$n"; else ln -sfn "$f" "$stage/$n"; fi
+done
+export LD_LIBRARY_PATH="$stage${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$here/usr/bin/fluffychat" "$@"
 RUN
 chmod +x "$appdir/AppRun"

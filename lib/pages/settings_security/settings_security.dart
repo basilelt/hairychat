@@ -67,14 +67,20 @@ class SettingsSecurityController extends State<SettingsSecurity> {
     );
     if (consent != OkCancelResult.ok) return;
     if (!mounted) return;
-    await AppLock.of(context).changePincode(null);
-    if (!mounted) return;
+    final removed = await showFutureLoadingDialog(
+      context: context,
+      future: () => AppLock.of(context).changePincode(null),
+    );
+    if (removed.error != null || !mounted) return;
     setState(() {});
   }
 
   Future<void> setAppLockAction() async {
-    await AppLock.of(context).changeUseBiometrics(false);
-    if (!mounted) return;
+    final reset = await showFutureLoadingDialog(
+      context: context,
+      future: () => AppLock.of(context).changeUseBiometrics(false),
+    );
+    if (reset.error != null || !mounted) return;
     final l10n = L10n.of(context);
     if (AppLock.of(context).isActive) {
       AppLock.of(context).showLockScreen();
@@ -99,7 +105,11 @@ class SettingsSecurityController extends State<SettingsSecurity> {
     );
     if (newLock != null) {
       if (!mounted) return;
-      await AppLock.of(context).changePincode(newLock);
+      final saved = await showFutureLoadingDialog(
+        context: context,
+        future: () => AppLock.of(context).changePincode(newLock),
+      );
+      if (saved.error != null || !mounted) return;
       setState(() {});
     }
   }

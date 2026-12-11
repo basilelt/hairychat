@@ -7,6 +7,7 @@ import 'package:fluffychat/widgets/lock_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart';
 
 class AppLockWidget extends StatefulWidget {
@@ -53,7 +54,12 @@ class AppLock extends State<AppLockWidget> with WidgetsBindingObserver {
   Future<void> _checkLoggedIn(_) async {
     if (widget.isLoggedIn) return;
 
-    await changePincode(null);
+    try {
+      await changePincode(null);
+    } catch (e, s) {
+      Logs().w('Unable to clear PIN from secure storage', e, s);
+    }
+    if (!mounted) return;
     setState(() {
       _isLocked = false;
     });

@@ -6,5 +6,4 @@ Exec=fluffychat %U
 Icon=io.github.basilelt.hairychat
 Terminal=false
 Categories=Network;InstantMessaging;Chat;
-MimeType=x-scheme-handler/matrix;
 StartupWMClass=io.github.basilelt.hairychat
