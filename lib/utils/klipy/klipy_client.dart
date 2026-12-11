@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:fluffychat/utils/secure_storage.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,7 +105,7 @@ class KlipyException implements Exception {
 class KlipySettings {
   static const _keyName = 'hairy.klipy.api_key';
   static const _customerName = 'hairy.klipy.customer_id';
-  static const _storage = FlutterSecureStorage();
+  static const _storage = FlutterSecureStorage(mOptions: macOsStorageOptions);
 
   static String? _key;
   static bool _keyLoaded = false;
