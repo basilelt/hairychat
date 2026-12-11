@@ -2768,8 +2768,6 @@
     "doubleTapToReact": "Dubbele tik om te reageren",
     "doubleTapToReactDescription": "Dubbele tik op een bericht om te reageren of tekst te selecteren",
     "doubleTapReaction": "Dubbele tik reactie",
-    "shareCrashReports": "Foutmeldingen delen",
-    "shareCrashReportsDescription": "Automatisch foutmeldingen delen met de ontwikkelaars?",
     "countActiveCallMembers": "{count} actieve oproep deelnemers",
     "@countActiveCallMembers": {
         "placeholders": {

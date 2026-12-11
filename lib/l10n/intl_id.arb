@@ -2763,8 +2763,6 @@
         }
     },
     "compressingVideo": "Mengompresi video...",
-    "shareCrashReports": "Bagikan laporan kerusakan",
-    "shareCrashReportsDescription": "Otomatis membagikan laporan kerusakan kepada pengembang?",
     "countActiveCallMembers": "{count} anggota panggilan aktif",
     "@countActiveCallMembers": {
         "placeholders": {

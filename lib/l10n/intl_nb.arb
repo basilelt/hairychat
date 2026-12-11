@@ -2771,8 +2771,6 @@
         }
     },
     "compressingVideo": "Komprimerer video...",
-    "shareCrashReports": "Del krasjrapporter",
-    "shareCrashReportsDescription": "Dele automatisk krasjrapporter med utviklerne?",
     "shareCrashReportsPrompt": "Vil du dele krasjrapporter automatisk med utviklerne? Les mer på {url} om hvilke data som deles.",
     "@shareCrashReportsPrompt": {
         "placeholders": {

@@ -2738,8 +2738,6 @@
     "doubleTapToReact": "Divkāršs piesitiens, lai atsauktos",
     "doubleTapToReactDescription": "Divkāršs piesitiens ziņai, lai atsauktos, nevis iezīmētu tekstu",
     "doubleTapReaction": "Atsaukšanās ar divkāršu piesišanu",
-    "shareCrashReports": "Kopīgot avāriju ziņojumus",
-    "shareCrashReportsDescription": "Automātiski kopīgot avāriju ziņojumus ar izstrādātājiem?",
     "shareCrashReportsPrompt": "Automātiski kopīgot avāriju ziņojumus ar izstrādātājiem? Vairāk par to, kādi dati tiek kopīgoti, var uzzināt {url}.",
     "@shareCrashReportsPrompt": {
         "placeholders": {

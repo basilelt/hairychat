@@ -2748,8 +2748,6 @@
     "selectCamera": "إختيار الكاميرا",
     "selectMicrophone": "إختيار الميكروفون",
     "incomingCall": "مكالمة واردة",
-    "shareCrashReports": "مشاركة تقارير الأعطال",
-    "shareCrashReportsDescription": "مشاركة تقارير الأعطال تلقائيًا مع المطورين؟",
     "countActiveCallMembers": "‏{count} أعضاء نشطون في المكالمة",
     "@countActiveCallMembers": {
         "placeholders": {

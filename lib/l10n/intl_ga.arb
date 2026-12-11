@@ -2770,8 +2770,6 @@
         }
     },
     "compressingVideo": "Ag comhbhrú físeáin...",
-    "shareCrashReports": "Comhroinn tuairiscí tuairteála",
-    "shareCrashReportsDescription": "An bhfuil tú ag iarraidh tuairiscí tuairteála a roinnt go huathoibríoch leis na forbróirí?",
     "countActiveCallMembers": "{count} baill ghníomhacha glaonna",
     "@countActiveCallMembers": {
         "placeholders": {

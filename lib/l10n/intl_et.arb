@@ -2767,8 +2767,6 @@
         }
     },
     "compressingVideo": "Pakime videot väiksemaks...",
-    "shareCrashReports": "Jaga krahhilogisid",
-    "shareCrashReportsDescription": "Kas jagad rakenduse kokkujooksmise aruandeid automaatselt arendajatega?",
     "countActiveCallMembers": "Pooleliolevas kõnes on {count} osalejat",
     "@countActiveCallMembers": {
         "placeholders": {

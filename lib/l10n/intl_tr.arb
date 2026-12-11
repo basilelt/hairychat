@@ -2771,8 +2771,6 @@
         }
     },
     "compressingVideo": "Video sıkıştırılıyor...",
-    "shareCrashReports": "Çökme raporlarını paylaş",
-    "shareCrashReportsDescription": "Çökme raporları geliştiricilerle otomatik olarak paylaşılsın mı?",
     "countActiveCallMembers": "{count} etkin arama katılımcısı",
     "@countActiveCallMembers": {
         "placeholders": {

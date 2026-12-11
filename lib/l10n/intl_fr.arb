@@ -2825,8 +2825,6 @@
         }
     },
     "compressingVideo": "Compression de la vidéo...",
-    "shareCrashReports": "Partager le rapport de crash",
-    "shareCrashReportsDescription": "Partage automatiquement les rapports de crash avec les developpeurs ?",
     "activeCall": "Appel actif",
     "countActiveCallMembers": "{count} membres actifs dans l'appel",
     "@countActiveCallMembers": {
