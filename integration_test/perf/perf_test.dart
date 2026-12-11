@@ -249,8 +249,9 @@ void main() {
 
       await scenario('space_switch_x10', () async {
         await tap(find.byIcon(Icons.menu));
+        const topLevelSpaces = [0, 2, 5, 6];
         for (var i = 0; i < 10; i++) {
-          await tap(find.byTooltip('Space ${i % 4}'));
+          await tap(find.byTooltip('Space ${topLevelSpaces[i % 4]}'));
           await until(
             find.text('Search'),
             timeout: const Duration(seconds: 10),
