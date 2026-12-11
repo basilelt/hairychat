@@ -153,7 +153,7 @@ class Message extends StatelessWidget {
           : roundedCorner,
       bottomRight: ownMessage ? hardCorner : roundedCorner,
     );
-    final avatarSize = FluffyThemes.messageAvatarSize;
+    final avatarSize = FluffyThemes.listAvatarSize;
     final noBubble =
         ({
           MessageTypes.Video,

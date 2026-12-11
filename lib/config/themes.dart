@@ -27,8 +27,6 @@ abstract class FluffyThemes {
 
   static double get listAvatarSize => compact ? 36.0 : Avatar.defaultSize;
 
-  static double get messageAvatarSize => compact ? 32.0 : Avatar.defaultSize;
-
   static double get listItemVerticalPadding => compact ? 8.0 : 16.0;
 
   static double get messageGap => compact ? 4.0 : 8.0;
