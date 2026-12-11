@@ -44,7 +44,7 @@ import '../../config/setting_keys.dart';
 import '../../utils/url_launcher.dart';
 import '../../widgets/matrix.dart';
 
-enum ActiveFilter { allChats, unread, groups, messages, tag }
+enum ActiveFilter { allChats, unread, pinned, groups, messages, tag }
 
 extension LocalizedActiveFilter on ActiveFilter {
   String toLocalizedString(BuildContext context) {
@@ -55,6 +55,8 @@ extension LocalizedActiveFilter on ActiveFilter {
         return L10n.of(context).messages;
       case ActiveFilter.unread:
         return L10n.of(context).unread;
+      case ActiveFilter.pinned:
+        return L10n.of(context).pinnedChats;
       case ActiveFilter.groups:
         return L10n.of(context).groups;
       case ActiveFilter.tag:
@@ -166,6 +168,8 @@ class ChatListController extends State<ChatList>
         return (room) => !room.isSpace && !room.isDirectChat;
       case ActiveFilter.unread:
         return (room) => room.isUnreadOrInvited;
+      case ActiveFilter.pinned:
+        return (room) => room.isFavourite;
       case ActiveFilter.tag:
         return (room) => room.tags.keys.contains(activeTag);
     }
