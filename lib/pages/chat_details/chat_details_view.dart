@@ -467,7 +467,7 @@ class _MainChatDetailsButton extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 64, maxWidth: 96),
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: .ellipsis,
                   textAlign: .center,
                   style: TextStyle(color: theme.colorScheme.secondary),

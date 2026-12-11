@@ -386,6 +386,11 @@ Future<void> main() async {
     }
 
     await go(t, '/rooms/settings', 'settings-profile');
+    final settingsList = find.byType(Scrollable).hitTestable();
+    if (settingsList.evaluate().isNotEmpty) {
+      t.state<ScrollableState>(settingsList.first).position.jumpTo(0);
+      await pumpFor(t, const Duration(milliseconds: 500));
+    }
     await tapText(t, 'alice');
     await pumpFor(t, const Duration(seconds: 1));
     await shot(t, 'profile-edit-dialog');
