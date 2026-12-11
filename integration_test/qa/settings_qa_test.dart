@@ -277,7 +277,7 @@ Future<void> main() async {
       await tapText(t, 'Space notifications');
       await pumpFor(t, const Duration(seconds: 2));
       await shot(t, 'space-notif-dialog');
-      await tapText(t, 'Mute space');
+      await tapText(t, 'Mute');
       await pumpFor(t, const Duration(seconds: 3));
       await shot(t, 'space-muted');
       await until(
@@ -420,11 +420,36 @@ Future<void> main() async {
     }
 
     await go(t, '/rooms/${rooms['general']}/details', 'room-details-2');
-    await tapText(t, 'Mute');
-    await pumpFor(t, const Duration(seconds: 2));
-    await shot(t, 'room-notif-sheet');
-    await tapText(t, 'Unmute chat');
-    await pumpFor(t, const Duration(seconds: 2));
+    final general = client.getRoomById(RoomId(rooms['general']!))!;
+    Future<void> pickLevel(
+      String opener,
+      String option,
+      PushRuleState want,
+    ) async {
+      await tapText(t, opener);
+      await pumpFor(t, const Duration(seconds: 1));
+      await shot(t, 'room-notif-picker-${want.name}');
+      await tapText(t, option, last: true);
+      await until(
+        t,
+        'room state ${want.name}',
+        () => general.pushRuleState == want,
+      );
+      await pumpFor(t, const Duration(seconds: 1));
+      await shot(t, 'room-details-${want.name}');
+    }
+
+    await pickLevel(
+      'Mute',
+      'Mentions & keywords only',
+      PushRuleState.mentionsOnly,
+    );
+    await pickLevel(
+      'Mentions & keywords only',
+      'Mute',
+      PushRuleState.dontNotify,
+    );
+    await pickLevel('Unmute chat', 'All messages', PushRuleState.notify);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await pumpFor(t, const Duration(milliseconds: 500));
     await go(t, '/rooms/${rooms['general']}/details/members', 'members-2');
