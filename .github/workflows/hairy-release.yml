@@ -482,7 +482,7 @@ jobs:
           size=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq ".assets[] | select(.name == \"HairyChat-$VERSION.ipa\") | .size")
           date=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .published_at)
           gh release download "$TAG" --pattern "HairyChat-$VERSION.ipa" --dir "$RUNNER_TEMP"
-          min_os=$(unzip -p "$RUNNER_TEMP/HairyChat-$VERSION.ipa" Payload/Runner.app/Info.plist | python3 -c 'import plistlib,sys; print(plistlib.load(sys.stdin.buffer)["MinimumOSVersion"])')
+          min_os=$(unzip -p "$RUNNER_TEMP/HairyChat-$VERSION.ipa" Payload/Runner.app/Info.plist | python3 -c 'import plistlib,sys; print(plistlib.loads(sys.stdin.buffer.read())["MinimumOSVersion"])')
 
           work=$RUNNER_TEMP/sidestore
           rm -rf "$work"
