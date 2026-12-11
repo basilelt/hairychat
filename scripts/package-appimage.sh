@@ -30,13 +30,18 @@ else
   cp "$root/assets/logo/img/logo.png" "$icon"
 fi
 mkdir -p "$appdir/usr/bin/lib"
+system_libs='^(ld-linux.*|libc|libm|libdl|librt|libpthread|libresolv|libutil|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libva.*|libvdpau|libasound|libpulse.*|libdbus-1|libudev|libsystemd|libvulkan|libX[A-Za-z0-9-]*|libxcb.*|libwayland.*)\.so'
 for lib in $(ldconfig -p | awk '/libmpv\.so\.[0-9]+ / {print $NF}' | sort -u); do
   cp -L "$lib" "$appdir/usr/bin/lib/"
+  ldd "$lib" | awk '/=> \// {print $3}' | while read -r dep; do
+    if ! basename "$dep" | grep -Eq "$system_libs"; then cp -Ln "$dep" "$appdir/usr/bin/lib/"; fi
+  done
 done
 cp "$icon" "$appdir/io.github.basilelt.hairychat.png"
 cat >"$appdir/AppRun" <<'RUN'
 #!/bin/sh
 here="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="$here/usr/bin/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 exec "$here/usr/bin/fluffychat" "$@"
 RUN
 chmod +x "$appdir/AppRun"
