@@ -59,6 +59,7 @@ cask "hairychat" do
 
   livecheck do
     url :url
+    regex(/^v?(\d+(?:\.\d+)+-hairy\.\d+)$/i)
     strategy :github_latest
   end
 
