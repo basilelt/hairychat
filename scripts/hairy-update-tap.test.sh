@@ -38,7 +38,7 @@ check grep -q 'url "https://github.com/basilelt/hairychat/releases/download/v#{v
 check grep -q 'strategy :github_latest' "$cask"
 check grep -q '^  auto_updates true$' "$cask"
 check grep -q 'depends_on arch: :arm64' "$cask"
-check grep -q 'depends_on macos: ">= :monterey"' "$cask"
+check grep -q 'depends_on macos: :monterey$' "$cask"
 check grep -q 'com.apple.quarantine' "$cask"
 check grep -q '"~/Library/Containers/io.github.basilelt.hairychat",' "$cask"
 if command -v ruby >/dev/null; then CASE="ruby syntax (adhoc)"; check ruby -c "$cask" >/dev/null; fi
