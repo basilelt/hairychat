@@ -30,11 +30,19 @@ else
   cp "$root/assets/logo/img/logo.png" "$icon"
 fi
 mkdir -p "$appdir/usr/bin/lib"
-system_libs='^(ld-linux.*|libc|libm|libdl|librt|libpthread|libresolv|libutil|libgcc_s|libstdc\+\+|libGL|libEGL|libGLX|libGLdispatch|libOpenGL|libgbm|libdrm|libasound|libpulse.*|libdbus-1|libudev|libsystemd|libvulkan|libX11(-xcb)?|libXext|libXrender|libXcursor|libXfixes|libXi|libXrandr|libXinerama|libXcomposite|libXdamage|libXau|libXdmcp|libxcb.*|libwayland.*)\.so'
+host_libs="$work/host_libs"
+for f in "$bundle"/lib/*.so; do
+  deps=$(LD_LIBRARY_PATH="$bundle/lib" ldd "$f" 2>/dev/null || true)
+  case "$deps" in *libmpv*) continue ;; esac
+  echo "$deps" | awk '/=> \// {print $3}'
+done | xargs -rn1 basename | sort -u > "$host_libs"
 for lib in $(ldconfig -p | awk '/libmpv\.so\.[0-9]+ / {print $NF}' | sort -u); do
   cp -L "$lib" "$appdir/usr/bin/lib/"
   ldd "$lib" | awk '/=> \// {print $3}' | while read -r dep; do
-    if ! basename "$dep" | grep -Eq "$system_libs"; then cp -Ln "$dep" "$appdir/usr/bin/lib/"; fi
+    name=$(basename "$dep")
+    if ! grep -qxF "$name" "$host_libs" && ! echo "$name" | grep -Eq '^(libc|libm|libdl|librt|libpthread|libresolv|libutil|libgcc_s|libstdc\+\+|libglib-2\.0|libgobject-2\.0|libgio-2\.0|libgmodule-2\.0|libasound|libpulse.*|libdbus-1|libudev|libsystemd|libdrm.*|libvulkan|libGL.*|libEGL|libOpenGL|libgbm|libwayland.*)\.so'; then
+      cp -Ln "$dep" "$appdir/usr/bin/lib/"
+    fi
   done
 done
 cp "$icon" "$appdir/io.github.basilelt.hairychat.png"
