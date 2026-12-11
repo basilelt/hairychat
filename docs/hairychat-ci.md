@@ -47,9 +47,27 @@ Free Apple ID limits: apps expire after 7 days (SideStore refreshes them in the 
 
 ## macOS
 
-The app is ad-hoc signed only (also shipped as a .dmg). After unzipping or installing: `xattr -dr com.apple.quarantine HairyChat.app`.
+The release is Developer ID signed with the hardened runtime and notarized when all of the secrets below are set (repository secrets of `basilelt/hairychat`), otherwise it is ad-hoc signed with a warning annotation and the release stays green. Setting the certificate secrets without the App Store Connect key fails the job on purpose, instead of shipping an app Gatekeeper blocks.
+
+- `APPLE_CERTIFICATE`: base64 `.p12` of the Developer ID Application certificate together with the Developer ID G2 intermediate
+- `APPLE_CERTIFICATE_PASSWORD`
+- `APPLE_SIGNING_IDENTITY`: the certificate name, e.g. `Developer ID Application: Name (TEAMID)`
+- `APPLE_TEAM_ID`
+- `APPLE_KEY_ID`, `APPLE_ISSUER_ID`, `APPLE_KEY_CONTENT`: App Store Connect API key (Developer role) and the `.p8` text, used by `notarytool`
+
+`scripts/hairy-macos-sign.sh` imports the `.p12` into a temporary keychain, signs every Mach-O and nested bundle inside out and then the app with `macos/Runner/Release.entitlements`, notarizes and staples, and verifies team, hardened runtime, stapled ticket and `spctl` (`source=Notarized Developer ID`). The zip and dmg are built from the stapled app. The keychain and the `.p8` are removed at the end of the job. The app was built ad-hoc first and is re-signed afterwards, so no provisioning profile is involved.
+
+The entitlements keep the app sandbox, network client, audio input, camera and location, plus temporary exceptions that let the sandboxed updater write to `/Applications` and `~/Applications` (see the macOS self update in the README). The keychain access group entitlement is removed in CI: it is a restricted entitlement and needs a provisioning profile. The `flutter_secure_storage` macOS default is the data protection keychain, which needs that entitlement, so with any non-profile signing the secure storage falls back or fails. Either create a Developer ID provisioning profile with Keychain Sharing for `io.github.basilelt.hairychat` and embed it as `Contents/embedded.provisionprofile` before signing, or switch the app to the file-based keychain (`MacOsOptions(usesDataProtectionKeychain: false)`), which needs neither.
 
 Notifications: there is no Apple push for an unsigned app, so messages only arrive while HairyChat is running. By default closing the window keeps the app running and syncing (Settings, Notifications, "Keep running when the window is closed"; optional "Launch at login"). Notifications follow the account's push rules, are grouped per room, support quick reply and mark as read, and the dock badge shows the unread notification count.
+
+Without notarization, after unzipping or installing by hand: `xattr -dr com.apple.quarantine HairyChat.app`.
+
+## Homebrew tap
+
+The `tap` job of `hairy-release.yml` runs after a stable (non-prerelease) tag has been published. It checks out `basilelt/homebrew-tap` with the deploy key, runs `scripts/hairy-update-tap.sh <version> tap` (renders `Casks/hairychat.rb` from the release's macOS zip and the asset digest GitHub reports; arm64 only, `auto_updates true`, `livecheck` on the latest release, a quarantine `postflight` only when the release is not notarized) and force-pushes the branch `bump/hairychat-<version>`. The tap's own workflow tests `bump/**` branches and merges them into `main`. `scripts/hairy-update-tap.test.sh` checks the script against a fake `gh`.
+
+- `HOMEBREW_TAP_DEPLOY_KEY`: private half of an SSH deploy key with write access on `basilelt/homebrew-tap`. Without it the job is skipped with a warning and the tap keeps the previous version.
 
 ## Dependencies
 
