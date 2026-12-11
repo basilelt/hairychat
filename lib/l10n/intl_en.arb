@@ -1537,6 +1537,7 @@
         "placeholders": {}
     },
     "pin": "Pin",
+    "pinnedChats": "Pinned",
     "@pin": {
         "type": "String",
         "placeholders": {}

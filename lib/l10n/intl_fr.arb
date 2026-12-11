@@ -1190,6 +1190,7 @@
         "placeholders": {}
     },
     "pin": "Épingler",
+    "pinnedChats": "Épinglées",
     "@pin": {
         "type": "String",
         "placeholders": {}
