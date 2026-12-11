@@ -3,11 +3,30 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:typed_data';
+
 import 'package:cross_file/cross_file.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:light_compressor_v2/light_compressor_v2.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mime/mime.dart';
+
+/// WebM video and audio share the EBML magic number, which `mime` maps to
+/// `audio/weba`; bridges then refuse an `m.video` with an audio mimetype.
+String videoMimeType(String? declared, String name, Uint8List bytes) {
+  for (final candidate in [
+    declared,
+    lookupMimeType(name),
+    lookupMimeType('', headerBytes: bytes),
+  ]) {
+    if (candidate == null) continue;
+    if (candidate.startsWith('video/')) return candidate;
+    if (candidate == 'audio/weba' || candidate == 'audio/webm') {
+      return 'video/webm';
+    }
+  }
+  return 'video/mp4';
+}
 
 extension ResizeImage on XFile {
   Future<MatrixVideoFile> getVideoInfo({bool compress = true}) async {
@@ -38,14 +57,17 @@ extension ResizeImage on XFile {
       Logs().w('Error while fetching video media info', e, s);
     }
 
+    final bytes = destinationPath != null
+        ? await XFile(destinationPath).readAsBytes()
+        : await readAsBytes();
     return MatrixVideoFile(
-      bytes: destinationPath != null
-          ? await XFile(destinationPath).readAsBytes()
-          : await readAsBytes(),
+      bytes: bytes,
       name: name,
-      mimeType: destinationPath != null
-          ? lookupMimeType(destinationPath)
-          : mimeType,
+      mimeType: videoMimeType(
+        destinationPath != null ? lookupMimeType(destinationPath) : mimeType,
+        destinationPath ?? name,
+        bytes,
+      ),
       width: mediaInfo?.width,
       height: mediaInfo?.height,
       duration: mediaInfo?.duration?.inMilliseconds,
