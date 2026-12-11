@@ -46,6 +46,8 @@ class ErrorReporter {
     if (error is SocketException ||
         error is TlsException ||
         error is http.ClientException ||
+        (error is PlatformException &&
+            error.message == 'No active stream to cancel') ||
         (error is MatrixException &&
             {
               MatrixError.M_UNKNOWN_TOKEN,
