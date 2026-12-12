@@ -617,10 +617,11 @@ packages:
   flutter_callkit_incoming:
     dependency: "direct main"
     description:
-      name: flutter_callkit_incoming
-      sha256: "2d47db2e8d32d333e0352d37b0a4e643f606a54f8a541db17af7c42f18c58318"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: "77d5fa7b56ea33c8f2f961999a547bb9b1f7dbe4"
+      resolved-ref: "77d5fa7b56ea33c8f2f961999a547bb9b1f7dbe4"
+      url: "https://github.com/JuanCordovaLazo/flutter_callkit_incoming.git"
+    source: git
     version: "3.1.6"
   flutter_driver:
     dependency: transitive
@@ -1374,18 +1375,18 @@ packages:
     dependency: "direct main"
     description:
       name: material_ui
-      sha256: "222670e8b0340f8dd873b21e7a5fcc7fd1872402faa3b21848cd6d96366a3c88"
+      sha256: a18af9f26adffed477925df0217e9a34e0ec932c5a67cc5588a7fa1e21e1cad7
       url: "https://pub.dev"
     source: hosted
-    version: "1.12.0"
+    version: "1.13.0"
   matrix:
     dependency: "direct main"
     description:
       name: matrix
-      sha256: c07bf9a987d5e97179e2f964fb8dea2ff2e81d5f977d308e1d8c758efc181830
+      sha256: c63d3534b5743d3c3203c4984272e205ae46e45c6766f6d845ab1a499dba574c
       url: "https://pub.dev"
     source: hosted
-    version: "19.0.0"
+    version: "20.0.0"
   media_kit:
     dependency: transitive
     description:
