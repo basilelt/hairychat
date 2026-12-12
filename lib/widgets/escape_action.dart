@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,17 +12,30 @@ String? escapeTarget(String path) {
   return '/${segments.take(segments.length - 1).join('/')}';
 }
 
-class EscapeAction extends DismissAction {
+class EscapeHandler extends StatelessWidget {
   final GoRouter router;
+  final Widget child;
 
-  EscapeAction(this.router);
+  const EscapeHandler({required this.router, required this.child, super.key});
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) {
+      final target = escapeTarget(
+        router.routerDelegate.currentConfiguration.uri.path,
+      );
+      if (target != null) router.go(target);
+    }
+    return KeyEventResult.handled;
+  }
 
   @override
-  Object? invoke(DismissIntent intent) {
-    final target = escapeTarget(
-      router.routerDelegate.currentConfiguration.uri.path,
-    );
-    if (target != null) router.go(target);
-    return null;
-  }
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onKeyEvent: _onKeyEvent,
+    child: child,
+  );
 }

@@ -424,6 +424,18 @@ class ChatController extends State<ChatPageWithRoom>
       return KeyEventResult.handled;
     }
 
+    if (evt.logicalKey == LogicalKeyboardKey.escape &&
+        !PlatformInfos.isMobile) {
+      if (evt is KeyDownEvent) {
+        if (activeThreadId != null) {
+          closeThread();
+        } else {
+          context.go('/rooms');
+        }
+      }
+      return KeyEventResult.handled;
+    }
+
     if (!HardwareKeyboard.instance.isShiftPressed &&
         evt.logicalKey.keyLabel == 'Enter' &&
         AppSettings.sendOnEnter.value) {
