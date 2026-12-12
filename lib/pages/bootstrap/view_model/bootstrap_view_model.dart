@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/utils/error_reporter.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/save_file_remembering.dart';
 import 'package:fluffychat/utils/secure_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -285,7 +286,7 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
     bool? downloaded,
     BuildContext context,
   ) async {
-    final path = await FilePicker.saveFile(
+    final path = await saveFileRemembering(
       fileName:
           'FluffyChat-Recovery-Key-${DateTime.now().toIso8601String()}.txt',
       bytes: Uint8List.fromList(value.recoveryKey!.codeUnits),

@@ -12,6 +12,7 @@ import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/widgets/app_lock.dart';
+import 'package:fluffychat/widgets/escape_action.dart';
 import 'package:fluffychat/widgets/layouts/call_overlay.dart';
 import 'package:fluffychat/widgets/layouts/report_recording_overlay.dart';
 import 'package:fluffychat/widgets/layouts/voice_mini_player.dart';
@@ -113,6 +114,10 @@ class FluffyChatApp extends StatelessWidget {
         ],
         supportedLocales: L10n.supportedLocales,
         routerConfig: router,
+        actions: {
+          ...WidgetsApp.defaultActions,
+          DismissIntent: EscapeAction(router),
+        },
         builder: (context, child) => AppLockWidget(
           pincode: appLockSettings.pincode,
           useBiometrics: appLockSettings.useBiometrics,

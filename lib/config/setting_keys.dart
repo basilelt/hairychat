@@ -27,6 +27,7 @@ enum AppSettings<T> {
   showNoGoogle<bool>('chat.fluffy.show_no_google', false),
   unifiedPushRegistered<bool>('chat.fluffy.unifiedpush.registered', false),
   unifiedPushEndpoint<String>('chat.fluffy.unifiedpush.endpoint', ''),
+  lastSaveDirectory<String>('chat.hairy.last_save_directory', ''),
   pushNotificationsGatewayUrl<String>(
     'pushNotificationsGatewayUrl',
     String.fromEnvironment('HAIRY_PUSH_GATEWAY'),

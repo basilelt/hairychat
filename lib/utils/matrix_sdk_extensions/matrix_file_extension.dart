@@ -5,6 +5,7 @@
 
 import 'package:file_picker/file_picker.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/save_file_remembering.dart';
 import 'package:fluffychat/utils/size_string.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -14,7 +15,7 @@ extension MatrixFileExtension on MatrixFile {
   Future<void> save(BuildContext context) async {
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     final l10n = L10n.of(context);
-    final downloadPath = await FilePicker.saveFile(
+    final downloadPath = await saveFileRemembering(
       dialogTitle: l10n.saveFile,
       fileName: name,
       mimeType: mimeType,

@@ -41,4 +41,12 @@ class MainFlutterWindow: NSWindow {
 
     super.awakeFromNib()
   }
+
+  // AppKit leaves full screen on an Escape that no responder consumed.
+  override func cancelOperation(_ sender: Any?) {}
+
+  override func keyDown(with event: NSEvent) {
+    if event.keyCode == 53 { return }
+    super.keyDown(with: event)
+  }
 }
