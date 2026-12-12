@@ -74,12 +74,16 @@ class SpacesNavigationRail extends StatelessWidget {
                           return NaviRailItem(
                             isSelected: activeSpaceId == null,
                             onTap: onGoToChats,
-                            icon: const Padding(
-                              padding: EdgeInsets.all(12.0),
+                            icon: Padding(
+                              padding: EdgeInsets.all(
+                                FluffyThemes.railIconPadding,
+                              ),
                               child: Icon(Icons.forum_outlined),
                             ),
-                            selectedIcon: const Padding(
-                              padding: EdgeInsets.all(12.0),
+                            selectedIcon: Padding(
+                              padding: EdgeInsets.all(
+                                FluffyThemes.railIconPadding,
+                              ),
                               child: Icon(Icons.forum),
                             ),
                             toolTip: L10n.of(context).chats,
@@ -91,8 +95,10 @@ class SpacesNavigationRail extends StatelessWidget {
                           return NaviRailItem(
                             isSelected: false,
                             onTap: () => context.go('/rooms/newspace'),
-                            icon: const Padding(
-                              padding: EdgeInsets.all(12.0),
+                            icon: Padding(
+                              padding: EdgeInsets.all(
+                                FluffyThemes.railIconPadding,
+                              ),
                               child: Icon(Icons.add),
                             ),
                             toolTip: L10n.of(context).createNewSpace,
@@ -117,7 +123,7 @@ class SpacesNavigationRail extends StatelessWidget {
                             child: Avatar(
                               mxContent: allSpaces[i].avatar,
                               name: displayname,
-                              //size: 36,
+                              size: FluffyThemes.railIconSize,
                               shapeBorder: RoundedSuperellipseBorder(
                                 side: BorderSide(
                                   width: 1,
@@ -138,7 +144,9 @@ class SpacesNavigationRail extends StatelessWidget {
                   ),
                   if (FluffyThemes.isColumnMode(context))
                     Padding(
-                      padding: const EdgeInsets.all(12.0),
+                      padding: EdgeInsets.all(
+                        FluffyThemes.compact ? 8.0 : 12.0,
+                      ),
                       child: StartChatFab(),
                     ),
                 ],
