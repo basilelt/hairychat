@@ -55,6 +55,7 @@ class Avatar extends StatelessWidget {
     final theme = Theme.of(context);
 
     final fallbackLetters = _calcFallbackLetters();
+    final thumbnailSize = size < defaultSize ? defaultSize : size;
 
     final noPic =
         mxContent == null ||
@@ -83,13 +84,13 @@ class Avatar extends StatelessWidget {
               borderRadius: borderRadius,
               key: ValueKey(mxContent.toString()),
               cacheKey:
-                  '${mxContent}_${size}_${animated ? 'animated' : 'static'}',
+                  '${mxContent}_${thumbnailSize}_${animated ? 'animated' : 'static'}',
               uri: mxContent,
               isThumbnail: !animated,
               animated: animated,
               fit: BoxFit.cover,
-              width: size,
-              height: size,
+              width: thumbnailSize,
+              height: thumbnailSize,
               placeholder: (_) => noPic
                   ? Container(
                       decoration: BoxDecoration(
