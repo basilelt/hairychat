@@ -7,7 +7,7 @@ import 'package:matrix/matrix.dart';
 
 extension OtherPartyCanReceiveExtension on Room {
   bool get otherPartyCanReceiveMessages {
-    if (!encrypted) return true;
+    if (!encrypted || !participantListComplete) return true;
     final users = getParticipants()
         .map((u) => u.id)
         .where((userId) => userId != client.userID)
@@ -15,7 +15,8 @@ extension OtherPartyCanReceiveExtension on Room {
     if (users.isEmpty) return true;
 
     for (final userId in users) {
-      if (client.userDeviceKeys[userId]?.deviceKeys.values.isNotEmpty == true) {
+      final keys = client.userDeviceKeys[userId];
+      if (keys == null || keys.outdated || keys.deviceKeys.isNotEmpty) {
         return true;
       }
     }
