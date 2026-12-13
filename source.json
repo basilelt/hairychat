@@ -18,6 +18,15 @@
       "versions": [
         {
           "version": "2.11.6",
+          "buildVersion": "358007",
+          "date": "2026-12-13T19:54:46Z",
+          "downloadURL": "https://github.com/basilelt/hairychat/releases/download/v2.11.6-hairy.7/HairyChat-2.11.6-hairy.7.ipa",
+          "localizedDescription": "HairyChat 2.11.6-hairy.7",
+          "size": 33328720,
+          "minOSVersion": "15.6"
+        },
+        {
+          "version": "2.11.6",
           "buildVersion": "358006",
           "date": "2026-12-13T13:16:13Z",
           "downloadURL": "https://github.com/basilelt/hairychat/releases/download/v2.11.6-hairy.6/HairyChat-2.11.6-hairy.6.ipa",
