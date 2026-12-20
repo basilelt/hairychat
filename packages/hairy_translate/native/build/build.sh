@@ -50,6 +50,12 @@ COMMON=(
   -DUSE_RUY=ON -DUSE_RUY_SGEMM=ON -DUSE_APPLE_ACCELERATE=OFF
 )
 
+# The hooks runner passes only PATH-like and CCACHE_* variables on, so the
+# compiler launcher has to be set here rather than through CMAKE_*_LAUNCHER.
+if [[ -z "${HAIRY_NO_CCACHE:-}" ]] && command -v ccache >/dev/null; then
+  COMMON+=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+fi
+
 case "$PLATFORM" in
   linux)
     # A portable x86-64 baseline, never `native` (the default), which

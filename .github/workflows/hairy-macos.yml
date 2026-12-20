@@ -39,6 +39,9 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: ./.github/actions/ccache
+        with:
+          key: macos
       - name: Use ad-hoc code signing
         run: |
           sed -i '' \
@@ -102,6 +105,9 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: ./.github/actions/ccache
+        with:
+          key: macos
       - name: Use ad-hoc code signing
         run: |
           sed -i '' \

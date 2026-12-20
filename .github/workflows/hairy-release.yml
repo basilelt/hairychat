@@ -92,13 +92,17 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/ccache
+        with:
+          key: android
+          save: "false"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.gradle/caches
+            ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
-          key: gradle-release-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-release-${{ runner.os }}-
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: Write signing config
         run: |
           set -euo pipefail
@@ -143,6 +147,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
+          compression-level: 0
           path: dist/*.apk
           if-no-files-found: error
 
@@ -160,6 +165,10 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: ./.github/actions/ccache
+        with:
+          key: ios
+          save: "false"
       - run: flutter pub get
       - name: Build unsigned iOS app
         # Xcode intermittently crashes while resolving Swift packages (NSMutableArray insertObjects); a retry succeeds
@@ -187,6 +196,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios
+          compression-level: 0
           path: dist/*.ipa
           if-no-files-found: error
 
@@ -222,6 +232,10 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: ./.github/actions/ccache
+        with:
+          key: macos
+          save: "false"
       - name: Use ad-hoc code signing
         run: |
           sed -i '' \
@@ -268,6 +282,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos
+          compression-level: 0
           path: |
             dist/*.zip
             dist/*.dmg
@@ -301,6 +316,10 @@ jobs:
           channel: ${{ matrix.channel }}
           cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: ./.github/actions/ccache
+        with:
+          key: linux-${{ matrix.arch }}
+          save: "false"
       - run: flutter pub get
       - run: flutter build linux --release --target-platform "linux-$TARGET_ARCH" --build-name "$BUILD_NAME" --dart-define=HAIRY_VERSION="$VERSION"
       - name: Smoke launch
@@ -321,6 +340,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-${{ matrix.arch }}
+          compression-level: 0
           path: |
             dist/*.tar.gz
             dist/*.AppImage
@@ -365,6 +385,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
+          compression-level: 0
           path: dist/*
           if-no-files-found: error
 
