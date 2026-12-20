@@ -388,6 +388,28 @@
     "transcriptionWifiRequired": "Connectez-vous au Wi-Fi, ou désactivez l'option Wi-Fi uniquement dans les paramètres de transcription.",
     "transcriptionDownloadFailed": "Échec du téléchargement. Il peut être repris.",
     "transcriptionUnsupported": "La transcription n'est pas disponible sur cet appareil.",
+    "transcriptionQueue": "File d'attente",
+    "transcriptionQueueEmpty": "Aucune transcription en cours",
+    "transcriptionCancelAll": "Tout annuler",
+    "transcribingOnDevice": "Transcription sur {device}…",
+    "@transcribingOnDevice": {
+        "placeholders": {
+            "device": {
+                "type": "String"
+            }
+        }
+    },
+    "transcribedOnOtherDevice": "Transcrit sur {device}",
+    "@transcribedOnOtherDevice": {
+        "placeholders": {
+            "device": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionSync": "Synchroniser les transcriptions entre mes appareils",
+    "transcriptionSyncDescription": "Chiffré de bout en bout, via un salon privé dont vous êtes le seul membre. Les appareils évitent aussi de transcrire deux fois le même message.",
+    "transcriptionSettingsDescriptionSynced": "Les messages vocaux sont transcrits sur vos appareils. Les transcriptions ne sont partagées qu'avec vos propres appareils, chiffrées de bout en bout, et jamais avec le salon.",
     "@chat": {
         "type": "String",
         "placeholders": {}

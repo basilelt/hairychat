@@ -13,6 +13,7 @@ import 'package:fluffychat/utils/transcription/transcription_provider.dart';
 import 'package:fluffychat/utils/transcription/transcription_service.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/settings_switch_list_tile.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SettingsTranscription extends StatefulWidget {
@@ -81,13 +82,19 @@ class _SettingsTranscriptionState extends State<SettingsTranscription> {
           child: service == null
               ? const Center(child: CircularProgressIndicator.adaptive())
               : ListenableBuilder(
-                  listenable: service.models,
+                  listenable: Listenable.merge([service, service.models]),
                   builder: (context, _) => Column(
                     children: [
                       ListTile(
                         leading: const Icon(Icons.shield_outlined),
-                        subtitle: Text(l10n.transcriptionSettingsDescription),
+                        subtitle: Text(
+                          AppSettings.transcriptionSync.value
+                              ? l10n.transcriptionSettingsDescriptionSynced
+                              : l10n.transcriptionSettingsDescription,
+                        ),
                       ),
+                      const Divider(),
+                      ..._queue(context, service),
                       const Divider(),
                       ListTile(
                         title: Text(
@@ -154,6 +161,16 @@ class _SettingsTranscriptionState extends State<SettingsTranscription> {
                         subtitle: l10n.transcriptionAutoDescription,
                         setting: AppSettings.transcriptionAuto,
                       ),
+                      SettingsSwitchListTile.adaptive(
+                        key: const Key('transcription_sync'),
+                        title: l10n.transcriptionSync,
+                        subtitle: l10n.transcriptionSyncDescription,
+                        setting: AppSettings.transcriptionSync,
+                        onChanged: (enabled) async {
+                          await TranscriptionProvider.setSyncEnabled(enabled);
+                          if (mounted) setState(() {});
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -161,6 +178,107 @@ class _SettingsTranscriptionState extends State<SettingsTranscription> {
       ),
     );
   }
+
+  List<Widget> _queue(BuildContext context, TranscriptionService service) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final jobs = service.jobs;
+    final remote = service.coordinator?.remoteClaims ?? const [];
+    void open(TranscriptionTarget? target) {
+      if (target == null) return;
+      context.go('/rooms/${target.roomId}?event=${target.eventId}');
+    }
+
+    return [
+      ListTile(
+        title: Text(
+          l10n.transcriptionQueue,
+          style: TextStyle(
+            color: theme.colorScheme.secondary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        trailing: jobs.length > 1
+            ? TextButton(
+                key: const Key('transcription_cancel_all'),
+                onPressed: service.cancelAll,
+                child: Text(l10n.transcriptionCancelAll),
+              )
+            : null,
+      ),
+      if (jobs.isEmpty && remote.isEmpty)
+        ListTile(
+          key: const Key('transcription_queue_empty'),
+          leading: const Icon(Icons.check_circle_outline),
+          subtitle: Text(l10n.transcriptionQueueEmpty),
+        ),
+      for (final job in jobs) ...[
+        ListTile(
+          key: Key('transcription_job_${job.key}'),
+          leading: Icon(switch (job.state.phase) {
+            TranscriptionPhase.downloading => Icons.download_outlined,
+            TranscriptionPhase.queued => Icons.schedule_outlined,
+            _ => Icons.graphic_eq_outlined,
+          }),
+          title: Text(
+            job.target?.roomName ?? l10n.voiceMessage,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            [
+              ?job.target?.senderName,
+              if (job.target?.duration case final d?) _duration(d),
+              _phaseLabel(l10n, job.state),
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          onTap: () => open(job.target),
+          trailing: IconButton(
+            tooltip: l10n.cancel,
+            icon: const Icon(Icons.close),
+            onPressed: () => service.cancel(job.key),
+          ),
+        ),
+        if (job.state.phase != TranscriptionPhase.queued)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: LinearProgressIndicator(
+              value: job.state.progress > 0 ? job.state.progress : null,
+            ),
+          ),
+      ],
+      for (final claim in remote)
+        ListTile(
+          key: Key('transcription_remote_${claim.key}'),
+          leading: const Icon(Icons.devices_outlined),
+          title: Text(
+            claim.target.roomName ?? l10n.voiceMessage,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(l10n.transcribingOnDevice(claim.deviceName)),
+          onTap: () => open(claim.target),
+        ),
+    ];
+  }
+
+  String _duration(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  String _phaseLabel(L10n l10n, TranscriptionJobState state) =>
+      switch (state.phase) {
+        TranscriptionPhase.downloading => l10n.transcriptionDownloading(
+          (state.progress * 100).round(),
+        ),
+        TranscriptionPhase.queued => l10n.transcriptionWaiting,
+        TranscriptionPhase.loading => l10n.transcribing,
+        TranscriptionPhase.running =>
+          state.progress > 0
+              ? '${l10n.transcribing} ${(state.progress * 100).round()}%'
+              : l10n.transcribing,
+      };
 
   Widget _modelTile(
     BuildContext context,

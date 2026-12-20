@@ -38,17 +38,77 @@ class TranscriptionConfig {
   final String? language;
 }
 
+/// What a job transcribes, for display: the service itself only uses keys.
+@immutable
+class TranscriptionTarget {
+  const TranscriptionTarget({
+    required this.roomId,
+    required this.eventId,
+    this.roomName,
+    this.senderName,
+    this.duration,
+  });
+  final String roomId;
+  final String eventId;
+  final String? roomName;
+  final String? senderName;
+  final Duration? duration;
+}
+
+@immutable
+class TranscriptionJobView {
+  const TranscriptionJobView(this.key, this.state, this.target);
+  final String key;
+  final TranscriptionJobState state;
+  final TranscriptionTarget? target;
+}
+
+@immutable
+class RemoteTranscriptionClaim {
+  const RemoteTranscriptionClaim({
+    required this.key,
+    required this.target,
+    required this.deviceName,
+  });
+  final String key;
+  final TranscriptionTarget target;
+  final String deviceName;
+}
+
+/// Shares transcripts with the user's other devices and keeps two devices
+/// from transcribing the same message. Every method must swallow its errors:
+/// transcription keeps working locally when sync is unavailable.
+abstract class TranscriptionCoordinator implements Listenable {
+  /// Returns false when another device is already transcribing [key].
+  Future<bool> claim(String key, TranscriptionTarget? target);
+  Future<void> release(String key);
+
+  /// Returns the id of the synced event, if it was published.
+  Future<String?> publish(
+    String key,
+    Transcript transcript,
+    TranscriptionTarget? target,
+  );
+
+  /// [tombstone] tells the other devices to drop their copy too.
+  Future<void> retract(String key, String? syncEventId, {bool tombstone});
+  RemoteTranscriptionClaim? remoteClaimFor(String key);
+  List<RemoteTranscriptionClaim> get remoteClaims;
+}
+
 class _Job {
-  _Job(this.key, this.loadAudio, this.config);
+  _Job(this.key, this.loadAudio, this.config, this.target);
   final String key;
   final Future<Uint8List> Function() loadAudio;
   final TranscriptionConfig config;
+  final TranscriptionTarget? target;
   TranscriptionRun? run;
   bool cancelled = false;
 }
 
-/// Local, on-device voice message transcription. Transcripts never leave the
-/// device: they are only kept in [TranscriptStore].
+/// Local, on-device voice message transcription. Transcripts are kept in
+/// [TranscriptStore] and only leave the device through [coordinator], which
+/// is only set when the user turned on end-to-end encrypted sync.
 class TranscriptionService extends ChangeNotifier {
   TranscriptionService({
     required this.engine,
@@ -70,7 +130,38 @@ class TranscriptionService extends ChangeNotifier {
   final Map<String, TranscriptionFailure> _failures = {};
   final Map<String, Transcript> _memo = {};
   final Map<String, TranscriptionModel> _downloadingFor = {};
+  final Map<String, TranscriptionTarget> _downloadTargets = {};
   bool _pumping = false;
+
+  TranscriptionCoordinator? _coordinator;
+  TranscriptionCoordinator? get coordinator => _coordinator;
+  set coordinator(TranscriptionCoordinator? value) {
+    _coordinator?.removeListener(notifyListeners);
+    _coordinator = value;
+    value?.addListener(notifyListeners);
+    notifyListeners();
+  }
+
+  /// Model downloads first, then the running job, then the queue in order.
+  List<TranscriptionJobView> get jobs => [
+    for (final key in _downloadingFor.keys)
+      TranscriptionJobView(
+        key,
+        _states[key] ??
+            const TranscriptionJobState(TranscriptionPhase.downloading),
+        _downloadTargets[key],
+      ),
+    for (final job in _jobs.values)
+      TranscriptionJobView(
+        job.key,
+        _states[job.key] ??
+            const TranscriptionJobState(TranscriptionPhase.queued),
+        job.target,
+      ),
+  ];
+
+  RemoteTranscriptionClaim? remoteClaimFor(String key) =>
+      _coordinator?.remoteClaimFor(key);
 
   bool get isSupported => engine.isSupported;
 
@@ -106,6 +197,7 @@ class TranscriptionService extends ChangeNotifier {
     required String key,
     required Future<Uint8List> Function() loadAudio,
     required TranscriptionConfig config,
+    TranscriptionTarget? target,
   }) async {
     if (!isSupported || _jobs.containsKey(key)) return false;
     if (!models.isReady(config.model)) {
@@ -114,7 +206,7 @@ class TranscriptionService extends ChangeNotifier {
       return false;
     }
     _failures.remove(key);
-    final job = _Job(key, loadAudio, config);
+    final job = _Job(key, loadAudio, config, target);
     _jobs[key] = job;
     _queue.add(job);
     _states[key] = const TranscriptionJobState(TranscriptionPhase.queued);
@@ -130,12 +222,14 @@ class TranscriptionService extends ChangeNotifier {
     required Future<Uint8List> Function() loadAudio,
     required TranscriptionConfig config,
     required bool wifiOnly,
+    TranscriptionTarget? target,
   }) async {
     if (!isSupported || _jobs.containsKey(key)) return;
     if (!models.isReady(config.model)) {
       if (_downloadingFor.containsKey(key)) return;
       _failures.remove(key);
       _downloadingFor[key] = config.model;
+      if (target != null) _downloadTargets[key] = target;
       void onModels() {
         final d = models.downloadState(config.model);
         _states[key] = TranscriptionJobState(
@@ -162,12 +256,18 @@ class TranscriptionService extends ChangeNotifier {
       } finally {
         models.removeListener(onModels);
         _downloadingFor.remove(key);
+        _downloadTargets.remove(key);
         _states.remove(key);
         notifyListeners();
       }
       if (!models.isReady(config.model)) return;
     }
-    await enqueue(key: key, loadAudio: loadAudio, config: config);
+    await enqueue(
+      key: key,
+      loadAudio: loadAudio,
+      config: config,
+      target: target,
+    );
   }
 
   /// Same as [enqueue] but only when the device is not low on battery.
@@ -175,10 +275,17 @@ class TranscriptionService extends ChangeNotifier {
     required String key,
     required Future<Uint8List> Function() loadAudio,
     required TranscriptionConfig config,
+    TranscriptionTarget? target,
   }) async {
     if (await load(key) != null) return false;
+    if (remoteClaimFor(key) != null) return false;
     if (await conditions.isBatteryConstrained()) return false;
-    return enqueue(key: key, loadAudio: loadAudio, config: config);
+    return enqueue(
+      key: key,
+      loadAudio: loadAudio,
+      config: config,
+      target: target,
+    );
   }
 
   void cancel(String key) {
@@ -197,10 +304,37 @@ class TranscriptionService extends ChangeNotifier {
     }
   }
 
-  Future<void> delete(String key) async {
+  /// Deletes a transcript here and its synced copy. [tombstone] also deletes
+  /// it on the other devices, which is only wanted when the user asked for
+  /// it: a redacted message is already deleted everywhere by each device.
+  Future<void> delete(String key, {bool tombstone = false}) async {
     cancel(key);
-    _memo.remove(key);
+    final syncEventId =
+        (_memo.remove(key) ?? await store.get(key))?.syncEventId;
     _failures.remove(key);
+    await store.delete(key);
+    notifyListeners();
+    await _coordinator?.retract(key, syncEventId, tombstone: tombstone);
+  }
+
+  /// Applies a transcript received from another device. The newest wins.
+  Future<void> applyRemote(String key, Transcript transcript) async {
+    if (_jobs.containsKey(key)) return;
+    final current = await load(key);
+    if (current != null && current.createdAt.isAfter(transcript.createdAt)) {
+      return;
+    }
+    _memo[key] = transcript;
+    _failures.remove(key);
+    await store.put(key, transcript);
+    notifyListeners();
+  }
+
+  /// Applies a deletion made on another device at [at].
+  Future<void> applyRemoteDelete(String key, DateTime at) async {
+    final current = await load(key);
+    if (current == null || current.createdAt.isAfter(at)) return;
+    _memo.remove(key);
     await store.delete(key);
     notifyListeners();
   }
@@ -239,11 +373,19 @@ class TranscriptionService extends ChangeNotifier {
 
   Future<void> _run(_Job job) async {
     StreamSubscription<double>? sub;
+    var claimed = false;
+    var done = false;
     try {
       _states[job.key] = const TranscriptionJobState(
         TranscriptionPhase.loading,
       );
       notifyListeners();
+      final coordinator = _coordinator;
+      if (coordinator != null) {
+        if (!await coordinator.claim(job.key, job.target)) return;
+        claimed = true;
+        if (job.cancelled) return;
+      }
       final audio = await job.loadAudio();
       if (job.cancelled) return;
       final file = await models.readyFile(job.config.model);
@@ -267,7 +409,7 @@ class TranscriptionService extends ChangeNotifier {
       });
       final result = await run.result;
       if (job.cancelled) return;
-      final transcript = Transcript(
+      var transcript = Transcript(
         text: result.text.trim(),
         language: result.language,
         model: job.config.model.id,
@@ -275,6 +417,17 @@ class TranscriptionService extends ChangeNotifier {
       );
       _memo[job.key] = transcript;
       await store.put(job.key, transcript);
+      done = true;
+      final syncEventId = await _coordinator?.publish(
+        job.key,
+        transcript,
+        job.target,
+      );
+      if (syncEventId != null) {
+        transcript = transcript.withSyncEventId(syncEventId);
+        _memo[job.key] = transcript;
+        await store.put(job.key, transcript);
+      }
     } on EngineCancelled {
       return;
     } on EngineFailure catch (e) {
@@ -288,12 +441,14 @@ class TranscriptionService extends ChangeNotifier {
       _failures[job.key] = TranscriptionFailure.audio;
     } finally {
       await sub?.cancel();
+      if (claimed && !done) unawaited(_coordinator?.release(job.key));
       _finish(job);
     }
   }
 
   @override
   void dispose() {
+    _coordinator?.removeListener(notifyListeners);
     cancelAll();
     unawaited(engine.dispose());
     unawaited(store.close());

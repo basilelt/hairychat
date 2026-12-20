@@ -23,6 +23,21 @@ extension TranscribableEvent on Event {
       messageType == MessageTypes.Audio &&
       !redacted &&
       status.isSent;
+
+  Duration? get audioDuration {
+    final ms = content
+        .tryGetMap<String, Object?>('info')
+        ?.tryGet<int>('duration');
+    return ms == null ? null : Duration(milliseconds: ms);
+  }
+
+  TranscriptionTarget get transcriptionTarget => TranscriptionTarget(
+    roomId: room.id,
+    eventId: eventId,
+    roomName: room.getLocalizedDisplayname(),
+    senderName: senderFromMemoryOrFallback.calcDisplayname(),
+    duration: audioDuration,
+  );
 }
 
 Future<void> startTranscription(
@@ -60,6 +75,7 @@ Future<void> startTranscription(
     loadAudio: () async => (await event.downloadAndDecryptAttachment()).bytes,
     config: config,
     wifiOnly: AppSettings.transcriptionWifiOnly.value,
+    target: event.transcriptionTarget,
   );
 }
 
@@ -105,16 +121,15 @@ class _TranscriptSectionState extends State<TranscriptSection> {
     if (!AppSettings.transcriptionAuto.value) return;
     if (event.senderId == event.room.client.userID) return;
     if (DateTime.now().difference(event.originServerTs) > _autoMaxAge) return;
-    final duration = event.content
-        .tryGetMap<String, Object?>('info')
-        ?.tryGet<int>('duration');
-    if (duration != null && duration > _autoMaxDuration.inMilliseconds) return;
+    final duration = event.audioDuration;
+    if (duration != null && duration > _autoMaxDuration) return;
     final config = TranscriptionProvider.config;
     if (!service.models.isReady(config.model)) return;
     service.enqueueAutomatically(
       key: _key,
       loadAudio: () async => (await event.downloadAndDecryptAttachment()).bytes,
       config: config,
+      target: event.transcriptionTarget,
     );
   }
 
@@ -131,11 +146,14 @@ class _TranscriptSectionState extends State<TranscriptSection> {
         final state = service.stateFor(key);
         final transcript = service.transcriptFor(key);
         final failure = service.failureFor(key);
+        final remote = service.remoteClaimFor(key);
         final Widget child;
         if (state != null) {
           child = _progress(context, service, state);
         } else if (transcript != null) {
           child = _transcript(context, service, transcript);
+        } else if (remote != null) {
+          child = _remote(context, remote);
         } else {
           child = _action(context, failure);
         }
@@ -255,6 +273,31 @@ class _TranscriptSectionState extends State<TranscriptSection> {
     );
   }
 
+  Widget _remote(BuildContext context, RemoteTranscriptionClaim claim) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(
+            L10n.of(context).transcribingOnDevice(claim.deviceName),
+            key: const Key('transcript_remote'),
+            style: TextStyle(
+              color: widget.color,
+              fontSize: widget.fontSize * 0.85,
+            ),
+          ),
+        ),
+        LinearProgressIndicator(
+          color: widget.color,
+          backgroundColor: widget.color.withAlpha(48),
+          borderRadius: BorderRadius.circular(4),
+        ),
+      ],
+    );
+  }
+
   Widget _transcript(
     BuildContext context,
     TranscriptionService service,
@@ -308,7 +351,7 @@ class _TranscriptSectionState extends State<TranscriptSection> {
                     case 'again':
                       startTranscription(context, widget.event, again: true);
                     case 'delete':
-                      service.delete(_key);
+                      service.delete(_key, tombstone: true);
                   }
                 },
                 itemBuilder: (context) => [
@@ -346,13 +389,17 @@ class _TranscriptSectionState extends State<TranscriptSection> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.smartphone_outlined,
+                  transcript.device == null
+                      ? Icons.smartphone_outlined
+                      : Icons.devices_outlined,
                   size: small + 2,
                   color: widget.color.withAlpha(150),
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  l10n.transcribedOnDevice,
+                  transcript.device == null
+                      ? l10n.transcribedOnDevice
+                      : l10n.transcribedOnOtherDevice(transcript.device!),
                   style: TextStyle(
                     color: widget.color.withAlpha(150),
                     fontSize: small,

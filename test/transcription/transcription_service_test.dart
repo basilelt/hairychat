@@ -5,7 +5,6 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:fluffychat/utils/transcription/device_conditions.dart';
 import 'package:fluffychat/utils/transcription/model_manager.dart';
@@ -13,6 +12,7 @@ import 'package:fluffychat/utils/transcription/transcript_store.dart';
 import 'package:fluffychat/utils/transcription/transcription_engine.dart';
 import 'package:fluffychat/utils/transcription/transcription_model.dart';
 import 'package:fluffychat/utils/transcription/transcription_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeRun implements TranscriptionRun {
@@ -85,6 +85,48 @@ class FakeConditions implements DeviceConditions {
 
   @override
   Future<bool> isUnmetered() async => unmetered;
+}
+
+class FakeCoordinator extends ChangeNotifier
+    implements TranscriptionCoordinator {
+  bool grant = true;
+  final claimed = <String>[];
+  final released = <String>[];
+  final published = <String>[];
+  final retracted = <(String, String?, bool)>[];
+  final Map<String, RemoteTranscriptionClaim> remote = {};
+
+  @override
+  Future<bool> claim(String key, TranscriptionTarget? target) async {
+    claimed.add(key);
+    return grant;
+  }
+
+  @override
+  Future<void> release(String key) async => released.add(key);
+
+  @override
+  Future<String?> publish(
+    String key,
+    Transcript transcript,
+    TranscriptionTarget? target,
+  ) async {
+    published.add(key);
+    return '\$sync_$key';
+  }
+
+  @override
+  Future<void> retract(
+    String key,
+    String? syncEventId, {
+    bool tombstone = false,
+  }) async => retracted.add((key, syncEventId, tombstone));
+
+  @override
+  RemoteTranscriptionClaim? remoteClaimFor(String key) => remote[key];
+
+  @override
+  List<RemoteTranscriptionClaim> get remoteClaims => remote.values.toList();
 }
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
@@ -326,5 +368,119 @@ void main() {
     await service.init();
     await settle();
     expect(await store.get('old'), isNull);
+  });
+  test('jobs lists the running job first, then the queue', () async {
+    const target = TranscriptionTarget(roomId: '!r', eventId: r'$a');
+    await service.enqueue(
+      key: 'a',
+      loadAudio: () => audio('A'),
+      config: config,
+      target: target,
+    );
+    await service.enqueue(
+      key: 'b',
+      loadAudio: () => audio('B'),
+      config: config,
+    );
+    await settle();
+    final jobs = service.jobs;
+    expect(jobs.map((j) => j.key), ['a', 'b']);
+    expect(jobs[0].state.phase, TranscriptionPhase.running);
+    expect(jobs[0].target, same(target));
+    expect(jobs[1].state.phase, TranscriptionPhase.queued);
+    engine.runs[0].finish('x');
+    await settle();
+    expect(service.jobs.map((j) => j.key), ['b']);
+  });
+
+  group('with a coordinator', () {
+    late FakeCoordinator coordinator;
+
+    setUp(() => service.coordinator = coordinator = FakeCoordinator());
+
+    test('publishes the result and keeps the synced event id', () async {
+      await service.enqueue(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      await settle();
+      engine.runs.single.finish('salut');
+      await settle();
+      expect(coordinator.claimed, ['a']);
+      expect(coordinator.published, ['a']);
+      expect(coordinator.released, isEmpty);
+      expect((await store.get('a'))?.syncEventId, r'$sync_a');
+    });
+
+    test('skips a message another device claimed first', () async {
+      coordinator.grant = false;
+      await service.enqueue(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      await settle();
+      expect(engine.started, isEmpty);
+      expect(service.stateFor('a'), isNull);
+      expect(service.failureFor('a'), isNull);
+    });
+
+    test('releases the claim when the job fails', () async {
+      await service.enqueue(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      await settle();
+      engine.runs.single.fail(EngineFailure('boom'));
+      await settle();
+      expect(coordinator.released, ['a']);
+      expect(coordinator.published, isEmpty);
+    });
+
+    test('does not auto-transcribe what another device is doing', () async {
+      coordinator.remote['a'] = const RemoteTranscriptionClaim(
+        key: 'a',
+        target: TranscriptionTarget(roomId: '!r', eventId: r'$a'),
+        deviceName: 'Laptop',
+      );
+      final queued = await service.enqueueAutomatically(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      expect(queued, isFalse);
+      expect(service.remoteClaimFor('a')?.deviceName, 'Laptop');
+    });
+
+    test('delete retracts the synced copy', () async {
+      await store.put(
+        'a',
+        Transcript(
+          text: 'x',
+          language: 'en',
+          model: 'm',
+          createdAt: DateTime.now(),
+          syncEventId: r'$s',
+        ),
+      );
+      await service.delete('a', tombstone: true);
+      expect(coordinator.retracted, [('a', r'$s', true)]);
+      expect(await store.get('a'), isNull);
+    });
+  });
+
+  test('remote transcripts and deletions apply newest first', () async {
+    Transcript t(String text, DateTime at) =>
+        Transcript(text: text, language: 'en', model: 'm', createdAt: at);
+    await service.applyRemote('a', t('new', DateTime(2026, 2)));
+    await service.applyRemote('a', t('old', DateTime(2026, 1)));
+    expect(service.transcriptFor('a')?.text, 'new');
+    await service.applyRemoteDelete('a', DateTime(2026, 1, 15));
+    expect((await store.get('a'))?.text, 'new');
+    await service.applyRemoteDelete('a', DateTime(2026, 3));
+    expect(await store.get('a'), isNull);
+    expect(service.transcriptFor('a'), isNull);
   });
 }

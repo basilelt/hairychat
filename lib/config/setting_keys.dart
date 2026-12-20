@@ -61,6 +61,7 @@ enum AppSettings<T> {
   transcriptionLanguage<String>('chat.hairy.transcription_language', 'auto'),
   transcriptionWifiOnly<bool>('chat.hairy.transcription_wifi_only', true),
   transcriptionAuto<bool>('chat.hairy.transcription_auto', false),
+  transcriptionSync<bool>('chat.hairy.transcription_sync', false),
   // AppConfig-mirrored settings
   applicationName<String>('chat.fluffy.application_name', 'HairyChat'),
   defaultHomeserver<String>('chat.fluffy.default_homeserver', 'matrix.org'),

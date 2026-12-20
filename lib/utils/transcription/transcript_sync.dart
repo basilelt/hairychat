@@ -1,0 +1,477 @@
+// SPDX-FileCopyrightText: 2019-Present Christian Kußowski
+// SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'dart:async';
+import 'dart:math';
+
+import 'package:fluffychat/utils/transcription/transcript_store.dart';
+import 'package:fluffychat/utils/transcription/transcription_service.dart';
+import 'package:flutter/foundation.dart';
+import 'package:matrix/matrix.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+extension TranscriptSyncRoom on Room {
+  bool get isTranscriptSyncRoom =>
+      getState(EventTypes.RoomCreate)?.content.tryGet<String>('type') ==
+      TranscriptSync.roomType;
+}
+
+class _Claim {
+  _Claim(this.deviceId, this.expiresAt, this.target);
+  final String deviceId;
+  final DateTime expiresAt;
+  final TranscriptionTarget target;
+}
+
+/// Syncs transcripts of one account between its devices through a private,
+/// end-to-end encrypted room that only the user is in. The room id is kept
+/// in account data so every device finds the same room.
+class TranscriptSync extends ChangeNotifier {
+  TranscriptSync({
+    required this.client,
+    required this.service,
+    required this.prefs,
+    this.retention = const Duration(days: 90),
+  });
+
+  final Client client;
+  final TranscriptionService service;
+  final SharedPreferences prefs;
+  final Duration retention;
+
+  static const roomType = 'chat.hairy.transcripts';
+  static const pointerType = 'chat.hairy.transcripts_room';
+  static const transcriptType = 'chat.hairy.transcript';
+  static const claimType = 'chat.hairy.transcript.claim';
+  static const _echoTimeout = Duration(seconds: 10);
+  static const _minClaim = Duration(minutes: 2);
+
+  Room? _room;
+  StreamSubscription<Event>? _sub;
+  StreamSubscription<SyncUpdate>? _pointerSub;
+  Timer? _expiryTimer;
+  bool _stopped = false;
+  final Map<String, List<_Claim>> _claims = {};
+  final Map<String, Completer<void>> _echoes = {};
+  final _random = Random.secure();
+
+  String get _prefix => '${client.userID}|';
+  String get _backfillKey => backfillKeyFor(client.userID);
+
+  static String backfillKeyFor(String? userId) =>
+      'chat.hairy.transcript_sync_backfill.$userId';
+
+  String _keyFor(String eventId) => '$_prefix$eventId';
+
+  String? _eventIdOf(String key) =>
+      key.startsWith(_prefix) ? key.substring(_prefix.length) : null;
+
+  Future<void> start() async {
+    try {
+      final room = await _ensureRoom();
+      if (room == null || _stopped) return;
+      await _use(room);
+      _pointerSub = client.onSync.stream
+          .where(
+            (sync) =>
+                sync.accountData?.any((e) => e.type == pointerType) ?? false,
+          )
+          .listen((_) => _followPointer());
+    } catch (e, s) {
+      Logs().w('Transcript sync unavailable', e, s);
+    }
+  }
+
+  Future<void> _use(Room room) async {
+    await _sub?.cancel();
+    _room = room;
+    _sub = client.onTimelineEvent.stream
+        .where((e) => e.roomId == room.id)
+        .listen((e) => _ingest(e, live: true));
+    await _backfill(room);
+  }
+
+  /// Two devices creating the room at once both write the pointer: the last
+  /// write wins and every device moves to that room.
+  Future<void> _followPointer() async {
+    final roomId = client.accountData[pointerType]?.content.tryGet<String>(
+      'room_id',
+    );
+    if (_stopped || roomId == null || roomId == _room?.id) return;
+    try {
+      var room = client.getRoomById(RoomId(roomId));
+      if (room?.membership == Membership.invite) await room!.join();
+      room = client.getRoomById(RoomId(roomId));
+      if (room == null || room.membership != Membership.join) return;
+      await prefs.remove(_backfillKey);
+      await _use(room);
+    } catch (e, s) {
+      Logs().w('Unable to switch transcript sync room', e, s);
+    }
+  }
+
+  Future<void> stop() async {
+    _stopped = true;
+    await _sub?.cancel();
+    await _pointerSub?.cancel();
+    _expiryTimer?.cancel();
+    for (final echo in _echoes.values) {
+      if (!echo.isCompleted) echo.complete();
+    }
+    _claims.clear();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    unawaited(stop());
+    super.dispose();
+  }
+
+  Future<Room?> _ensureRoom() async {
+    await client.roomsLoading;
+    if (client.prevBatch == null) await client.onSync.stream.first;
+    final roomId = client.accountData[pointerType]?.content.tryGet<String>(
+      'room_id',
+    );
+    if (roomId != null) {
+      final room = client.getRoomById(RoomId(roomId));
+      if (room?.membership == Membership.join) return room;
+      if (room?.membership == Membership.invite) {
+        await room!.join();
+        return client.getRoomById(RoomId(roomId));
+      }
+    }
+    final newId = await client.createRoom(
+      preset: CreateRoomPreset.privateChat,
+      name: 'HairyChat transcripts',
+      topic:
+          'Voice message transcripts shared between your HairyChat devices, '
+          'end-to-end encrypted. Turn sync off in the transcription settings '
+          'instead of leaving: HairyChat creates a new room otherwise.',
+      creationContent: {'type': roomType},
+      initialState: [
+        StateEvent(
+          type: EventTypes.Encryption,
+          stateKey: '',
+          content: {'algorithm': AlgorithmTypes.megolmV1AesSha2},
+        ),
+        StateEvent(
+          type: 'm.room.retention',
+          stateKey: '',
+          content: {'max_lifetime': retention.inMilliseconds},
+        ),
+      ],
+    );
+    final joined = client.waitForRoomInSync(newId, join: true);
+    await client.setAccountData(client.userID!, pointerType, {
+      'room_id': newId,
+    });
+    await joined;
+    return client.getRoomById(newId);
+  }
+
+  Future<void> _backfill(Room room) async {
+    final since = DateTime.fromMillisecondsSinceEpoch(
+      prefs.getInt(_backfillKey) ?? 0,
+    );
+    final cutoff = DateTime.now().subtract(retention);
+    final stopAt = since.isAfter(cutoff)
+        ? since.subtract(const Duration(days: 1))
+        : cutoff;
+    final timeline = await room.getTimeline();
+    try {
+      for (var page = 0; page < 50 && !_stopped; page++) {
+        final oldest = timeline.events.lastOrNull;
+        if (oldest != null && oldest.originServerTs.isBefore(stopAt)) break;
+        if (!timeline.canRequestHistory) break;
+        await timeline.requestHistory(historyCount: 100);
+      }
+      DateTime? undecryptable;
+      for (final event in timeline.events.reversed) {
+        if (event.originServerTs.isBefore(stopAt)) continue;
+        if (event.type == EventTypes.Encrypted && !event.redacted) {
+          undecryptable ??= event.originServerTs;
+        }
+        await _ingest(event, live: false);
+      }
+      final reached = undecryptable ?? DateTime.now();
+      await prefs.setInt(_backfillKey, reached.millisecondsSinceEpoch);
+    } finally {
+      timeline.cancelSubscriptions();
+    }
+  }
+
+  Future<void> _ingest(Event event, {required bool live}) async {
+    if (event.senderId != client.userID || event.redacted) return;
+    final c = event.content;
+    final eventId = c.tryGet<String>('event_id');
+    if (eventId == null) return;
+    final key = _keyFor(eventId);
+    final deviceId = c.tryGet<String>('device_id') ?? '';
+    try {
+      switch (event.type) {
+        case transcriptType:
+          _claims.remove(key);
+          notifyListeners();
+          final at = DateTime.fromMillisecondsSinceEpoch(
+            c.tryGet<int>('created_at') ??
+                event.originServerTs.millisecondsSinceEpoch,
+          );
+          if (c.tryGet<bool>('deleted') == true) {
+            await service.applyRemoteDelete(key, at);
+            return;
+          }
+          final text = c.tryGet<String>('text');
+          if (text == null || deviceId == client.deviceID) return;
+          await service.applyRemote(
+            key,
+            Transcript(
+              text: text,
+              language: c.tryGet<String>('language') ?? '',
+              model: c.tryGet<String>('model') ?? '',
+              createdAt: at,
+              device: _deviceName(deviceId),
+              syncEventId: event.eventId,
+            ),
+          );
+        case claimType:
+          if (!live) return;
+          final roomId = c.tryGet<String>('room_id');
+          final ttl = Duration(milliseconds: c.tryGet<int>('ttl_ms') ?? 0);
+          final list = _claims[key] ??= [];
+          list.removeWhere((claim) => claim.deviceId == deviceId);
+          if (ttl > Duration.zero && roomId != null) {
+            list.add(
+              _Claim(
+                deviceId,
+                event.originServerTs.add(ttl),
+                TranscriptionTarget(
+                  roomId: roomId,
+                  eventId: eventId,
+                  roomName: client
+                      .getRoomById(RoomId(roomId))
+                      ?.getLocalizedDisplayname(),
+                ),
+              ),
+            );
+          }
+          if (list.isEmpty) _claims.remove(key);
+          _echoes.remove(c.tryGet<String>('nonce'))?.complete();
+          _scheduleExpiry();
+          notifyListeners();
+      }
+    } catch (e, s) {
+      Logs().w('Unable to apply synced transcript', e, s);
+    }
+  }
+
+  String _deviceName(String deviceId) =>
+      client
+          .userDeviceKeys[client.userID]
+          ?.deviceKeys[deviceId]
+          ?.deviceDisplayName ??
+      deviceId;
+
+  _Claim? _activeClaim(String key) {
+    final now = DateTime.now();
+    return _claims[key]?.where((c) => c.expiresAt.isAfter(now)).firstOrNull;
+  }
+
+  void _scheduleExpiry() {
+    _expiryTimer?.cancel();
+    final now = DateTime.now();
+    _claims.removeWhere((_, list) {
+      list.removeWhere((c) => !c.expiresAt.isAfter(now));
+      return list.isEmpty;
+    });
+    final next = _claims.values
+        .expand((list) => list)
+        .map((c) => c.expiresAt)
+        .fold<DateTime?>(null, (a, b) => a == null || b.isBefore(a) ? b : a);
+    if (next == null) return;
+    _expiryTimer = Timer(next.difference(now), () {
+      _scheduleExpiry();
+      notifyListeners();
+    });
+  }
+
+  RemoteTranscriptionClaim? remoteClaimFor(String key) {
+    final claim = _activeClaim(key);
+    if (claim == null || claim.deviceId == client.deviceID) return null;
+    return RemoteTranscriptionClaim(
+      key: key,
+      target: claim.target,
+      deviceName: _deviceName(claim.deviceId),
+    );
+  }
+
+  List<RemoteTranscriptionClaim> get remoteClaims => [
+    for (final key in _claims.keys) ?remoteClaimFor(key),
+  ];
+
+  Future<bool> claim(String key, TranscriptionTarget? target) async {
+    final room = _room;
+    final eventId = _eventIdOf(key);
+    if (room == null || eventId == null || target == null) return true;
+    if (remoteClaimFor(key) != null) return false;
+    final nonce = List.generate(
+      12,
+      (_) => _random.nextInt(36).toRadixString(36),
+    ).join();
+    final echo = _echoes[nonce] = Completer<void>();
+    final audio = target.duration ?? Duration.zero;
+    final ttl = audio * 3 > _minClaim ? audio * 3 : _minClaim;
+    try {
+      await room.sendEvent(
+        {
+          'room_id': target.roomId,
+          'event_id': eventId,
+          'device_id': client.deviceID,
+          'ttl_ms': ttl.inMilliseconds,
+          'nonce': nonce,
+        },
+        type: claimType,
+        displayPendingEvent: false,
+      );
+      await echo.future.timeout(_echoTimeout, onTimeout: () {});
+    } catch (e) {
+      Logs().w('Unable to claim transcription, running it anyway', e);
+      return true;
+    } finally {
+      _echoes.remove(nonce);
+    }
+    final winner = _activeClaim(key);
+    return winner == null || winner.deviceId == client.deviceID;
+  }
+
+  Future<void> release(String key) async {
+    final room = _room;
+    final eventId = _eventIdOf(key);
+    if (room == null || eventId == null) return;
+    try {
+      await room.sendEvent(
+        {'event_id': eventId, 'device_id': client.deviceID, 'ttl_ms': 0},
+        type: claimType,
+        displayPendingEvent: false,
+      );
+    } catch (e) {
+      Logs().w('Unable to release transcription claim', e);
+    }
+  }
+
+  Future<String?> publish(
+    String key,
+    Transcript t,
+    TranscriptionTarget? target,
+  ) async {
+    final room = _room;
+    final eventId = _eventIdOf(key);
+    if (room == null || eventId == null) return null;
+    try {
+      return await room.sendEvent(
+        {
+          'room_id': ?target?.roomId,
+          'event_id': eventId,
+          'device_id': client.deviceID,
+          'text': t.text,
+          'language': t.language,
+          'model': t.model,
+          'created_at': t.createdAt.millisecondsSinceEpoch,
+        },
+        type: transcriptType,
+        displayPendingEvent: false,
+      );
+    } catch (e) {
+      Logs().w('Unable to sync transcript', e);
+      return null;
+    }
+  }
+
+  Future<void> retract(
+    String key,
+    String? syncEventId, {
+    required bool tombstone,
+  }) async {
+    final room = _room;
+    final eventId = _eventIdOf(key);
+    if (room == null || eventId == null) return;
+    try {
+      if (tombstone) {
+        await room.sendEvent(
+          {
+            'event_id': eventId,
+            'device_id': client.deviceID,
+            'deleted': true,
+            'created_at': DateTime.now().millisecondsSinceEpoch,
+          },
+          type: transcriptType,
+          displayPendingEvent: false,
+        );
+      }
+      if (syncEventId != null) await room.redactEvent(EventId(syncEventId));
+    } catch (e) {
+      Logs().w('Unable to delete synced transcript', e);
+    }
+  }
+}
+
+/// Routes the service's coordinator calls to the sync of the account that
+/// owns the key.
+class TranscriptSyncHub extends ChangeNotifier
+    implements TranscriptionCoordinator {
+  final Map<String, TranscriptSync> _byUser = {};
+
+  bool has(String userId) => _byUser.containsKey(userId);
+
+  void add(String userId, TranscriptSync sync) {
+    _byUser[userId]?.removeListener(notifyListeners);
+    _byUser[userId] = sync;
+    sync.addListener(notifyListeners);
+    notifyListeners();
+  }
+
+  TranscriptSync? remove(String userId) {
+    final sync = _byUser.remove(userId);
+    sync?.removeListener(notifyListeners);
+    notifyListeners();
+    return sync;
+  }
+
+  TranscriptSync? _for(String key) {
+    final i = key.indexOf('|');
+    return i < 0 ? null : _byUser[key.substring(0, i)];
+  }
+
+  @override
+  Future<bool> claim(String key, TranscriptionTarget? target) async =>
+      await _for(key)?.claim(key, target) ?? true;
+
+  @override
+  Future<void> release(String key) async => _for(key)?.release(key);
+
+  @override
+  Future<String?> publish(
+    String key,
+    Transcript transcript,
+    TranscriptionTarget? target,
+  ) async => _for(key)?.publish(key, transcript, target);
+
+  @override
+  Future<void> retract(
+    String key,
+    String? syncEventId, {
+    bool tombstone = false,
+  }) async => _for(key)?.retract(key, syncEventId, tombstone: tombstone);
+
+  @override
+  RemoteTranscriptionClaim? remoteClaimFor(String key) =>
+      _for(key)?.remoteClaimFor(key);
+
+  @override
+  List<RemoteTranscriptionClaim> get remoteClaims => [
+    for (final sync in _byUser.values) ...sync.remoteClaims,
+  ];
+}

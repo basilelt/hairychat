@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:io';
+
 import 'package:fluffychat/utils/transcription/transcript_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -16,7 +18,7 @@ void main() {
     final db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: SqliteTranscriptStore.onCreate,
       ),
     );
@@ -63,5 +65,58 @@ void main() {
     await store.deleteOlderThan(DateTime(2024));
     expect(await store.get('old'), isNull);
     expect(await store.get('new'), isNotNull);
+  });
+
+  test('keeps the device and synced event id', () async {
+    await store.put(
+      'k',
+      Transcript(
+        text: 'x',
+        language: 'fr',
+        model: 'm',
+        createdAt: DateTime.now(),
+        device: 'Laptop',
+        syncEventId: r'$e',
+      ),
+    );
+    final got = await store.get('k');
+    expect(got?.device, 'Laptop');
+    expect(got?.syncEventId, r'$e');
+  });
+
+  test('upgrades a version 1 database', () async {
+    final path = '${(await Directory.systemTemp.createTemp()).path}/t.db';
+    final v1 = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) => db.execute(
+          'CREATE TABLE transcripts (key TEXT PRIMARY KEY NOT NULL, '
+          'text TEXT NOT NULL, language TEXT NOT NULL, model TEXT NOT NULL, '
+          'created_at INTEGER NOT NULL)',
+        ),
+      ),
+    );
+    await v1.insert('transcripts', {
+      'key': 'k',
+      'text': 'x',
+      'language': 'fr',
+      'model': 'm',
+      'created_at': 0,
+    });
+    await v1.close();
+    final v2 = SqliteTranscriptStore(
+      await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: SqliteTranscriptStore.onCreate,
+          onUpgrade: SqliteTranscriptStore.onUpgrade,
+        ),
+      ),
+    );
+    expect((await v2.get('k'))?.text, 'x');
+    expect((await v2.get('k'))?.device, isNull);
+    await v2.close();
   });
 }

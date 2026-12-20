@@ -13,12 +13,27 @@ class Transcript {
     required this.language,
     required this.model,
     required this.createdAt,
+    this.device,
+    this.syncEventId,
   });
 
   final String text;
   final String language;
   final String model;
   final DateTime createdAt;
+
+  /// Display name of the device that produced it, null when it was this one.
+  final String? device;
+  final String? syncEventId;
+
+  Transcript withSyncEventId(String? id) => Transcript(
+    text: text,
+    language: language,
+    model: model,
+    createdAt: createdAt,
+    device: device,
+    syncEventId: id,
+  );
 }
 
 abstract class TranscriptStore {
@@ -70,8 +85,17 @@ class SqliteTranscriptStore implements TranscriptStore {
     'text TEXT NOT NULL, '
     'language TEXT NOT NULL, '
     'model TEXT NOT NULL, '
-    'created_at INTEGER NOT NULL)',
+    'created_at INTEGER NOT NULL, '
+    'device TEXT, '
+    'sync_event_id TEXT)',
   );
+
+  static Future<void> onUpgrade(Database db, int from, int to) async {
+    if (from < 2) {
+      await db.execute('ALTER TABLE $_table ADD COLUMN device TEXT');
+      await db.execute('ALTER TABLE $_table ADD COLUMN sync_event_id TEXT');
+    }
+  }
 
   @override
   Future<Transcript?> get(String key) async {
@@ -83,6 +107,8 @@ class SqliteTranscriptStore implements TranscriptStore {
       language: r['language'] as String,
       model: r['model'] as String,
       createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
+      device: r['device'] as String?,
+      syncEventId: r['sync_event_id'] as String?,
     );
   }
 
@@ -93,6 +119,8 @@ class SqliteTranscriptStore implements TranscriptStore {
     'language': t.language,
     'model': t.model,
     'created_at': t.createdAt.millisecondsSinceEpoch,
+    'device': t.device,
+    'sync_event_id': t.syncEventId,
   }, conflictAlgorithm: ConflictAlgorithm.replace);
 
   @override

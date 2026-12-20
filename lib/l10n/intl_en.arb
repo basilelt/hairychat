@@ -541,6 +541,28 @@
     "transcriptionWifiRequired": "Connect to Wi-Fi, or turn off Wi-Fi only in the transcription settings.",
     "transcriptionDownloadFailed": "Download failed. It can be resumed.",
     "transcriptionUnsupported": "Transcription is not available on this device.",
+    "transcriptionQueue": "Queue",
+    "transcriptionQueueEmpty": "Nothing is being transcribed",
+    "transcriptionCancelAll": "Cancel all",
+    "transcribingOnDevice": "Transcribing on {device}…",
+    "@transcribingOnDevice": {
+        "placeholders": {
+            "device": {
+                "type": "String"
+            }
+        }
+    },
+    "transcribedOnOtherDevice": "Transcribed on {device}",
+    "@transcribedOnOtherDevice": {
+        "placeholders": {
+            "device": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriptionSync": "Sync transcripts between my devices",
+    "transcriptionSyncDescription": "End-to-end encrypted, through a private room only you are in. Devices also avoid transcribing the same message twice.",
+    "transcriptionSettingsDescriptionSynced": "Voice messages are turned into text on your devices. Transcripts are shared only with your own devices, end-to-end encrypted, and never with the room.",
     "@chat": {
         "type": "String",
         "placeholders": {}
