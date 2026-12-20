@@ -20,7 +20,7 @@ runs:
         {
           echo "RUSTC_WRAPPER=${SCCACHE_PATH:-sccache}"
           echo "SCCACHE_DIR=$RUNNER_TEMP/sccache"
-          echo "SCCACHE_CACHE_SIZE=300M"
+          echo "SCCACHE_CACHE_SIZE=150M"
         } >> "$GITHUB_ENV"
         echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

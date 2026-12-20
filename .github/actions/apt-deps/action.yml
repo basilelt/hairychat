@@ -8,7 +8,7 @@ inputs:
     default: clang cmake ninja-build pkg-config libgtk-3-dev libblkid-dev liblzma-dev libjsoncpp-dev cmake-data libsecret-1-dev libsecret-1-0 libssl-dev libwebkit2gtk-4.1-dev libpulse-dev libmpv-dev imagemagick xvfb gnome-keyring dbus-x11 dunst libegl1 libgl1-mesa-dri ccache
   commands:
     description: Commands that must exist once the packages are in place
-    default: clang cmake ninja pkg-config xvfb-run gnome-keyring-daemon dunst ccache
+    default: clang cmake ninja pkg-config xvfb-run dbus-run-session gnome-keyring-daemon dunst ccache
   libs:
     description: pkg-config modules that must resolve once the packages are in place
     default: gtk+-3.0 webkit2gtk-4.1 mpv libsecret-1 libpulse openssl
@@ -27,7 +27,7 @@ runs:
           echo "ImageOS=${ImageOS:-unknown}"
           echo "ImageVersion=${ImageVersion:-unknown}"
         } >> "$GITHUB_ENV"
-    - uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6adc7d8863f1facc97353a82 # v2.0.4
+    - uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
       with:
         packages: ${{ inputs.packages }}
         version: ${{ env.ImageOS }}-${{ env.ImageVersion }}
@@ -46,4 +46,4 @@ runs:
         if [ "$ok" = 1 ]; then exit 0; fi
         echo "::warning title=apt cache incomplete::Installing the packages with apt-get"
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends $PACKAGES
+        sudo apt-get install -y $PACKAGES

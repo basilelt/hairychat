@@ -21,7 +21,7 @@ on:
 
 concurrency:
   group: perf-compare-${{ github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -50,9 +50,6 @@ jobs:
       - uses: ./.github/actions/ccache
         with:
           key: linux-x64-perf
-      - uses: ./.github/actions/sccache
-        with:
-          key: linux-x64-perf-profile
       - run: flutter pub get
       - name: Start homeserver and seed it
         run: |

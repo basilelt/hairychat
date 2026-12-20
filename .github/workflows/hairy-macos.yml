@@ -44,7 +44,7 @@ jobs:
           key: macos
       - uses: ./.github/actions/sccache
         with:
-          key: macos-debug
+          key: macos-release
       - name: Use ad-hoc code signing
         run: |
           sed -i '' \

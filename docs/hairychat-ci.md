@@ -112,4 +112,3 @@ GitHub keeps 10 GB of caches per repository and a tag run can only read caches s
 - Rust (`flutter_vodozemac`, built from source by cargokit on every platform): `.github/actions/sccache`, one cache per platform and cargo profile.
 - Native translation engine: `.github/actions/ccache`.
 - Release profile caches (`*-release` sccache keys) are saved when `Hairy release` runs from `main` through `workflow_dispatch` without a tag. Run it once after a runner image rotation or a dependency bump to warm the next tag.
-- Windows jobs do not use the Flutter SDK and pub caches: restoring them took 105 to 154 s per job and held 2 GB of the budget.

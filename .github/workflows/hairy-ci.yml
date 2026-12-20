@@ -132,9 +132,6 @@ jobs:
       - uses: ./.github/actions/ccache
         with:
           key: linux-x64-perf
-      - uses: ./.github/actions/sccache
-        with:
-          key: linux-x64-perf-profile
       - run: flutter pub get
       - name: Start homeserver and seed it
         run: |
@@ -266,6 +263,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version-file: .fvmrc
+          cache: true
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - uses: ./.github/actions/sccache
         with:
