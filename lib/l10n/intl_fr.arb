@@ -2985,5 +2985,14 @@
     "hairyServerOnline": "En ligne",
     "hairyServerOffline": "Hors ligne depuis {time}. Cet appareil se débrouille seul en attendant.",
     "@hairyServerOffline": {"type": "String", "placeholders": {"time": {"type": "String"}}},
-    "hairyServerNeverSeen": "Hors ligne. Cet appareil se débrouille seul en attendant."
+    "hairyServerNeverSeen": "Hors ligne. Cet appareil se débrouille seul en attendant.",
+    "andCountMore": "et {count} de plus",
+    "@andCountMore": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    }
 }

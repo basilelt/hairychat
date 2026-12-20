@@ -3360,5 +3360,14 @@
     "hairyServerOnline": "Online",
     "hairyServerOffline": "Offline since {time}. This device works on its own until it is back.",
     "@hairyServerOffline": {"type": "String", "placeholders": {"time": {"type": "String"}}},
-    "hairyServerNeverSeen": "Offline. This device works on its own until it is back."
+    "hairyServerNeverSeen": "Offline. This device works on its own until it is back.",
+    "andCountMore": "and {count} more",
+    "@andCountMore": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    }
 }
