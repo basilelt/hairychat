@@ -45,6 +45,7 @@ enum AppSettings<T> {
   chatListWidth<double>('chat.hairy.chat_list_width', 380.0),
   autoplayImages<bool>('chat.fluffy.autoplay_images', true),
   autoplayGifs<String>('chat.fluffy.autoplay_gifs', 'always'),
+  sendGifTitle<bool>('chat.hairy.send_gif_title', false),
   autoplayVideos<String>('chat.fluffy.autoplay_videos', 'never'),
   sendTypingNotifications<bool>('chat.fluffy.send_typing_notifications', true),
   sendPublicReadReceipts<bool>('chat.fluffy.send_public_read_receipts', true),

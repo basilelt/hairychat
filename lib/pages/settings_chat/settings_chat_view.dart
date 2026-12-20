@@ -224,6 +224,11 @@ class SettingsChatView extends StatelessWidget {
                 subtitle: Text(L10n.of(context).hairyGifKeySubtitle),
                 onTap: () => showKlipyKeyDialog(context),
               ),
+              SettingsSwitchListTile.adaptive(
+                title: L10n.of(context).hairyGifSendTitleTitle,
+                subtitle: L10n.of(context).hairyGifSendTitleSubtitle,
+                setting: AppSettings.sendGifTitle,
+              ),
             ],
           ),
         ),
