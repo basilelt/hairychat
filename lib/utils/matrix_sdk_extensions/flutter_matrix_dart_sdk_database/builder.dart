@@ -56,7 +56,7 @@ Future<Directory?> getFileStorageLocation() async {
     late final Directory temporaryDirectory;
     if (PlatformInfos.isIOS) {
       final containerPath = await PathProviderFoundation().getContainerPath(
-        appGroupIdentifier: await Apns.appGroup(),
+        appGroupIdentifier: Apns.appGroup,
       );
       temporaryDirectory = Directory(containerPath!);
     } else if (PlatformInfos.isLinux) {
@@ -131,7 +131,7 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   final secureStorage = cipher == null
       ? null
       : FlutterSecureStorage(
-          iOptions: await getIosOptions(),
+          iOptions: iosOptions,
           mOptions: macOsStorageOptions,
         );
 
@@ -154,7 +154,7 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
 Future<String> getDatabaseDirectory() async {
   if (PlatformInfos.isIOS) {
     final containerPath = await PathProviderFoundation().getContainerPath(
-      appGroupIdentifier: await Apns.appGroup(),
+      appGroupIdentifier: Apns.appGroup,
     );
     if (containerPath == null) {
       Logs().w('No container path found for iOS app!');

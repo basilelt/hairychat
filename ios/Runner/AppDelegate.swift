@@ -35,11 +35,9 @@ import Flutter
   private func handleApns(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "info":
-      let entitlements = ProvisioningProfile.entitlements()
       result([
         "topic": Bundle.main.bundleIdentifier ?? "",
-        "environment": entitlements?["aps-environment"] as? String ?? "",
-        "appGroup": ProvisioningProfile.appGroup(),
+        "environment": ProvisioningProfile.entitlements()?["aps-environment"] as? String ?? "",
       ])
     case "register":
       forwardForegroundPushes = true
@@ -120,8 +118,6 @@ import Flutter
 }
 
 enum ProvisioningProfile {
-  static let defaultAppGroup = "group.io.github.basilelt.hairychat"
-
   static func entitlements() -> [String: Any]? {
     guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
       let data = try? Data(contentsOf: url),
@@ -132,11 +128,5 @@ enum ProvisioningProfile {
       ) as? [String: Any]
     else { return nil }
     return plist["Entitlements"] as? [String: Any]
-  }
-
-  // A re-signer such as SideStore can rename the app group, so use the one the profile grants.
-  static func appGroup() -> String {
-    let groups = entitlements()?["com.apple.security.application-groups"] as? [String] ?? []
-    return groups.first { $0.hasPrefix(defaultAppGroup) } ?? defaultAppGroup
   }
 }

@@ -19,8 +19,8 @@ import 'package:matrix/matrix.dart';
 
 const _passwordStorageKey = 'database_password';
 
-Future<IOSOptions> getIosOptions() async =>
-    IOSOptions(groupId: await Apns.appGroup(), accessibility: .first_unlock);
+IOSOptions get iosOptions =>
+    IOSOptions(groupId: Apns.appGroup, accessibility: .first_unlock);
 
 Future<String?> getDatabaseCipher() async {
   String? password;
@@ -33,7 +33,6 @@ Future<String?> getDatabaseCipher() async {
     return null;
   }
 
-  final iosOptions = await getIosOptions();
   try {
     password = await readWithMacKeychainMigration(
       FlutterSecureStorage(iOptions: iosOptions, mOptions: macOsStorageOptions),

@@ -605,7 +605,7 @@ let appGroup: String = {
         ) as? [String: Any],
         let groups = (plist["Entitlements"] as? [String: Any])?["com.apple.security.application-groups"] as? [String]
     else { return fallback }
-    // Same rule as ProvisioningProfile.appGroup() in the Runner: a re-signer may rename the group.
+    // Same rule as Apns.appGroup in Dart: a re-signer may rename the group.
     return groups.first { $0.hasPrefix(fallback) } ?? fallback
 }()
 

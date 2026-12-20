@@ -3,15 +3,53 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:flutter/services.dart';
 import 'package:matrix/matrix.dart';
+import 'package:path/path.dart';
 
-typedef ApnsInfo = ({String topic, String environment, String appGroup});
+typedef ApnsInfo = ({String topic, String environment});
 
 abstract class Apns {
   static const _channel = MethodChannel('io.github.basilelt.hairychat/apns');
   static const defaultAppGroup = 'group.io.github.basilelt.hairychat';
+
+  /// The app group the provisioning profile grants. A re-signer such as
+  /// SideStore can rename it. Read from the file so it also works in the
+  /// background engine that handles notification actions.
+  static final String appGroup = _readAppGroup();
+
+  static String _readAppGroup() {
+    if (!PlatformInfos.isIOS) return defaultAppGroup;
+    try {
+      final profile = latin1.decode(
+        File(
+          join(
+            File(Platform.resolvedExecutable).parent.path,
+            'embedded.mobileprovision',
+          ),
+        ).readAsBytesSync(),
+      );
+      final groups = RegExp(
+        r'<key>com\.apple\.security\.application-groups</key>\s*<array>(.*?)</array>',
+        dotAll: true,
+      ).firstMatch(profile)?.group(1);
+      return RegExp(
+            '<string>(${RegExp.escape(defaultAppGroup)}[^<]*)</string>',
+          ).firstMatch(groups ?? '')?.group(1) ??
+          defaultAppGroup;
+    } catch (e, s) {
+      Logs().w(
+        'Unable to read the app group from the provisioning profile',
+        e,
+        s,
+      );
+      return defaultAppGroup;
+    }
+  }
 
   static ApnsInfo? _info;
 
@@ -24,20 +62,17 @@ abstract class Apns {
       return _info = (
         topic: map['topic'] as String? ?? '',
         environment: map['environment'] as String? ?? '',
-        appGroup: map['appGroup'] as String? ?? defaultAppGroup,
       );
-    } on PlatformException catch (e, s) {
+    } catch (e, s) {
       Logs().w('[Push] Unable to read APNs info', e, s);
       return null;
     }
   }
 
-  static Future<String> appGroup() async =>
-      (await info())?.appGroup ?? defaultAppGroup;
-
   /// Base64 APNs device token, as Sygnal expects it as pushkey.
-  static Future<String> register() async =>
-      (await _channel.invokeMethod<String>('register'))!;
+  static Future<String> register() async => (await _channel
+      .invokeMethod<String>('register')
+      .timeout(const Duration(seconds: 30)))!;
 
   static Future<void> removeDelivered(String clientName, String roomId) =>
       _channel.invokeMethod('removeDelivered', {
