@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/translation/translation_prefs.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hairy_translate/hairy_translate.dart';
 import 'package:matrix/matrix.dart';
@@ -10,6 +12,32 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'translation_test_utils.dart';
+
+class _FakeRemote extends ChangeNotifier implements RemoteTranslator {
+  Object? error;
+  TranslationOutcome outcome = TranslationOutcome.translated;
+  int calls = 0;
+
+  @override
+  bool availableFor(Event event) => true;
+
+  @override
+  Future<TranslationResult> translate(
+    Event event,
+    TranslationSource source,
+    String target,
+  ) async {
+    calls++;
+    final e = error;
+    if (e != null) throw e;
+    return TranslationResult(
+      outcome,
+      html: outcome == TranslationOutcome.translated ? 'from server' : null,
+      source: 'fr',
+      target: target,
+    );
+  }
+}
 
 void main() {
   late Client client;
@@ -74,6 +102,41 @@ void main() {
   });
 
   group('translating events', () {
+    test('uses the server when it answers', () async {
+      final remote = _FakeRemote();
+      manager.remote = remote;
+      final event = textEvent(room, 'Bonjour tout le monde, merci', id: r'$s1');
+      await manager.translate(event, target: 'en');
+      expect(manager.stateOf(event).value.result!.html, 'from server');
+      expect(engine.translations, isEmpty);
+    });
+
+    test('falls back to this device while the server is down', () async {
+      final remote = _FakeRemote()..error = TimeoutException('down');
+      manager.remote = remote;
+      final a = textEvent(room, 'Bonjour tout le monde, merci', id: r'$s2');
+      await manager.translate(a, target: 'en');
+      expect(manager.stateOf(a).value.phase, TranslationPhase.shown);
+      expect(engine.translations, hasLength(1));
+      final b = textEvent(room, 'Merci beaucoup tout le monde', id: r'$s3');
+      await manager.translate(b, target: 'en');
+      expect(remote.calls, 1);
+      expect(engine.translations, hasLength(2));
+    });
+
+    test('languages the server lacks are translated on this device', () async {
+      final remote = _FakeRemote()
+        ..outcome = TranslationOutcome.unsupportedLanguage;
+      manager.remote = remote;
+      final event = textEvent(room, 'Bonjour tout le monde, merci', id: r'$s4');
+      await manager.translate(event, target: 'en');
+      expect(manager.stateOf(event).value.phase, TranslationPhase.shown);
+      expect(engine.translations, hasLength(1));
+      final again = textEvent(room, 'Merci beaucoup tout le monde', id: r'$s5');
+      await manager.translate(again, target: 'en');
+      expect(remote.calls, 2);
+    });
+
     test('translates, then toggles between translation and original', () async {
       final event = textEvent(room, 'Bonjour tout le monde, merci beaucoup');
       final state = manager.stateOf(event);

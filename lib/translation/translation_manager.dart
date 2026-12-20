@@ -62,8 +62,14 @@ class TranslationManager extends ChangeNotifier {
 
   RemoteTranslator? remote;
 
+  static const remoteRetryAfter = Duration(minutes: 5);
+  DateTime? _remoteDownUntil;
+
+  /// After the server fails to answer, messages are translated on this
+  /// device until [remoteRetryAfter] has passed.
   bool usesRemote(Event event) =>
       AppSettings.translationOnServer.value &&
+      !(_remoteDownUntil?.isAfter(DateTime.now()) ?? false) &&
       (remote?.availableFor(event) ?? false);
 
   final TranslationPrefs prefs;
@@ -188,20 +194,20 @@ class TranslationManager extends ChangeNotifier {
     if (remote != null && usesRemote(event)) {
       try {
         final result = await remote.translate(event, source, target);
-        state.value = result.translated
-            ? EventTranslation(TranslationPhase.shown, result: result)
-            : EventTranslation(
-                manual ? TranslationPhase.failed : TranslationPhase.skipped,
-                result: result,
-                outcome: result.outcome,
-              );
+        if (result.outcome != TranslationOutcome.unsupportedLanguage) {
+          state.value = result.translated
+              ? EventTranslation(TranslationPhase.shown, result: result)
+              : EventTranslation(
+                  manual ? TranslationPhase.failed : TranslationPhase.skipped,
+                  result: result,
+                  outcome: result.outcome,
+                );
+          return;
+        }
       } catch (e) {
-        state.value = EventTranslation(
-          manual ? TranslationPhase.failed : TranslationPhase.skipped,
-          error: e,
-        );
+        Logs().w('Server translation failed, translating on this device', e);
+        _remoteDownUntil = DateTime.now().add(remoteRetryAfter);
       }
-      return;
     }
     try {
       final svc = await service;

@@ -87,7 +87,7 @@ class TranscriptSync extends ChangeNotifier {
   static const translationType = 'chat.hairy.translation';
   static const _manualOffload = Duration(seconds: 10);
   static const _automaticOffload = Duration(seconds: 20);
-  static const _translationTimeout = Duration(seconds: 30);
+  static const _translationTimeout = Duration(seconds: 10);
   static const _echoTimeout = Duration(seconds: 10);
   static const _minClaim = Duration(minutes: 2);
 
