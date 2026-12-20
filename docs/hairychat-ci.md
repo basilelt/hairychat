@@ -41,9 +41,35 @@ Pushes made with this token also trigger other workflows, unlike `GITHUB_TOKEN`.
 
 ## iOS and SideStore
 
-The IPA is unsigned; SideStore re-signs it with your Apple ID. The sideload IPA `HairyChat-<version>.ipa` has the Share and Notification Service extensions stripped (`PlugIns/` removed): free Apple IDs are limited to 10 App IDs per week and app groups are not available, and the notification extension is useless without APNs anyway. Consequences: no share-sheet integration, no iOS push notifications. `HairyChat-<version>-with-extensions.ipa` keeps them, for paid developer accounts.
+The IPAs are unsigned; SideStore re-signs them with your Apple ID. On each stable release the `sidestore` branch gets two sources:
 
-Free Apple ID limits: apps expire after 7 days (SideStore refreshes them in the background), at most 3 active sideloaded apps.
+- `source.json` serves `HairyChat-<version>.ipa`, with the Share and Notification Service extensions stripped (`PlugIns/` removed), for free Apple IDs: they are limited to 10 App IDs per week and have no app groups or push. Apps expire after 7 days (SideStore refreshes them in the background), at most 3 active sideloaded apps.
+- `source-paid.json` serves `HairyChat-<version>-with-extensions.ipa`, for paid developer accounts: share sheet, rich notifications and push.
+
+SideStore may register its own App IDs and app group (possibly with your team ID appended). The app and the notification extension read the app group from their embedded provisioning profile instead of assuming `group.io.github.basilelt.hairychat`.
+
+### Push on a paid SideStore install
+
+iOS builds without FCM register directly with APNs and set a pusher with app id `io.github.basilelt.hairychat-ios.<device id>`, the base64 device token as pushkey and format `event_id_only`. The pusher's `default_payload` makes the push a mutable alert carrying `client_name`, so the notification extension can fetch, decrypt and show the message.
+
+1. In the Apple developer portal, create an APNs auth key (Keys, Apple Push Notifications service) and download the `.p8`. One key works for every bundle id in the team.
+2. Install from `source-paid.json`, log in, then open Settings, Notifications and tap the HairyChat pusher. It shows `apns_topic` (the bundle id SideStore signed the app with) and `apns_environment` (`development` for SideStore, which signs with a development certificate).
+3. Add the app to Sygnal. The glob must not overlap the Android one, because Sygnal rejects app ids that match two entries:
+
+   ```yaml
+   apps:
+     io.github.basilelt.hairychat-ios.*:
+       type: apns
+       keyfile: /path/to/AuthKey_KEYID.p8
+       key_id: KEYID
+       team_id: TEAMID
+       topic: <apns_topic>
+       platform: sandbox
+   ```
+
+   Use `platform: production` only when `apns_environment` is `production`.
+
+If registration fails, the app shows the push error; the usual cause is a provisioning profile without the push entitlement (the App ID needs the Push Notifications capability).
 
 ## macOS
 

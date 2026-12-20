@@ -15,6 +15,7 @@ import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/main.dart';
+import 'package:fluffychat/utils/notifications/apns.dart';
 import 'package:fluffychat/utils/notifications/fcm.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
 import 'package:fluffychat/utils/notifications/push_helper.dart';
@@ -125,6 +126,25 @@ class BackgroundPush {
           flutterLocalNotificationsPlugin: _flutterLocalNotificationsPlugin,
         ),
       );
+      if (Platform.isIOS && !firebaseEnabled) {
+        Apns.onForegroundPush(
+          (payload) => pushHelper(
+            PushNotification.fromJson({
+              ...payload,
+              'counts': {'unread': payload['unread_count']},
+              'devices': [
+                {
+                  'data': {'client_name': payload['client_name']},
+                },
+              ],
+            }),
+            clients: clients,
+            l10n: l10n,
+            activeRoomId: matrix?.activeRoomId,
+            flutterLocalNotificationsPlugin: _flutterLocalNotificationsPlugin,
+          ),
+        );
+      }
       if (Platform.isAndroid) {
         await UnifiedPush.initialize(
           onNewEndpoint: _newUpEndpoint,
@@ -163,7 +183,11 @@ class BackgroundPush {
     required Client client,
     String? gatewayUrl,
     String? token,
+    String appIdPrefix = AppConfig.pushNotificationsAppId,
+    String? format,
+    Map<String, Object?> extraData = const {},
   }) async {
+    format ??= AppSettings.pushNotificationsPusherFormat.value;
     if (PlatformInfos.isIOS) {
       await firebase.requestPermission();
     }
@@ -188,7 +212,7 @@ class BackgroundPush {
         [];
 
     // we need the deviceAppId to remove potential legacy pusher
-    var deviceAppId = '${AppConfig.pushNotificationsAppId}.${client.deviceID}';
+    var deviceAppId = '$appIdPrefix.${client.deviceID}';
     // appId may only be up to 64 chars as per spec
     if (deviceAppId.length > 64) {
       deviceAppId = deviceAppId.substring(0, 64);
@@ -209,8 +233,12 @@ class BackgroundPush {
           currentPusher.appDisplayName == appDisplayName &&
           currentPusher.lang == 'en' &&
           currentPusher.data.url.toString() == gatewayUrl &&
-          currentPusher.data.format ==
-              AppSettings.pushNotificationsPusherFormat.value &&
+          currentPusher.data.format == format &&
+          extraData.entries.every(
+            (e) =>
+                jsonEncode(currentPusher.data.additionalProperties[e.key]) ==
+                jsonEncode(e.value),
+          ) &&
           currentPusher.data.additionalProperties['data_message'] ==
               pusherDataMessageFormat,
     )) {
@@ -250,10 +278,11 @@ class BackgroundPush {
           lang: 'en',
           data: PusherData(
             url: Uri.parse(gatewayUrl),
-            format: AppSettings.pushNotificationsPusherFormat.value,
+            format: format,
             additionalProperties: {
               'client_name': client.clientName,
               'data_message': pusherDataMessageFormat,
+              ...extraData,
             },
           ),
           kind: 'http',
@@ -343,8 +372,51 @@ class BackgroundPush {
     });
   }
 
+  Future<void> setupApns(Client client) async {
+    final gatewayUrl = AppSettings.pushNotificationsGatewayUrl.value;
+    if (gatewayUrl.isEmpty) {
+      Logs().w('[Push] No push gateway configured, APNs pusher not set up');
+      return;
+    }
+    final String token;
+    try {
+      token = await Apns.register();
+    } catch (e, s) {
+      Logs().w('[Push] APNs registration failed', e, s);
+      await _noFcmWarning();
+      return;
+    }
+    final info = await Apns.info();
+    Logs().i(
+      '[Push] APNs topic ${info?.topic}, environment ${info?.environment}',
+    );
+    await setupPusher(
+      client: client,
+      gatewayUrl: gatewayUrl,
+      token: token,
+      appIdPrefix: AppConfig.apnsPushAppId,
+      format: 'event_id_only',
+      extraData: {
+        'apns_topic': info?.topic,
+        'apns_environment': info?.environment,
+        'default_payload': {
+          'aps': {
+            'mutable-content': 1,
+            'sound': 'default',
+            'alert': {'loc-key': 'New message - open app to read'},
+          },
+          'client_name': client.clientName,
+        },
+      },
+    );
+  }
+
   Future<void> setupFirebase(Client client) async {
     Logs().v('Setup firebase');
+    if (PlatformInfos.isIOS && !firebaseEnabled) {
+      await setupApns(client);
+      return;
+    }
     if (!firebaseEnabled) {
       await _noFcmWarning();
       return;

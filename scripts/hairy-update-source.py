@@ -15,19 +15,25 @@ p.add_argument("--size", type=int, required=True)
 p.add_argument("--notes", default="")
 p.add_argument("--bundle-id", required=True)
 p.add_argument("--min-os", default="15.0")
+p.add_argument("--paid", action="store_true")
 a = p.parse_args()
 
 owner, name = a.repo.split("/")
 raw = f"https://raw.githubusercontent.com/{a.repo}"
+suffix = "-paid" if a.paid else ""
 
 if a.existing and os.path.exists(a.existing):
     with open(a.existing) as f:
         src = json.load(f)
 else:
     src = {
-        "name": "HairyChat",
+        "name": "HairyChat (paid Apple ID)" if a.paid else "HairyChat",
         "subtitle": "A fork of FluffyChat, the cute Matrix client",
-        "description": "Unofficial HairyChat builds for sideloading with SideStore.",
+        "description": (
+            "HairyChat with the share and notification extensions, for paid Apple developer accounts."
+            if a.paid
+            else "Unofficial HairyChat builds for sideloading with SideStore."
+        ),
         "iconURL": f"{raw}/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
         "website": f"https://github.com/{a.repo}",
         "tintColor": "#5625BA",
@@ -35,8 +41,8 @@ else:
         "news": [],
     }
 
-src["identifier"] = f"io.github.{owner.lower()}.{name.lower()}.source"
-src["sourceURL"] = f"{raw}/sidestore/source.json"
+src["identifier"] = f"io.github.{owner.lower()}.{name.lower()}.source{suffix}"
+src["sourceURL"] = f"{raw}/sidestore/source{suffix}.json"
 
 app = next((x for x in src["apps"] if x.get("bundleIdentifier") == a.bundle_id), None)
 if app is None:
@@ -45,7 +51,11 @@ if app is None:
         "bundleIdentifier": a.bundle_id,
         "developerName": owner,
         "subtitle": "Matrix client",
-        "localizedDescription": "HairyChat is a Matrix client forked from FluffyChat. Push notifications are not available on sideloaded builds.",
+        "localizedDescription": (
+            "HairyChat is a Matrix client forked from FluffyChat. Includes the share and notification extensions; push needs a paid Apple ID and an APNs-enabled push gateway."
+            if a.paid
+            else "HairyChat is a Matrix client forked from FluffyChat. Push notifications are not available on this build."
+        ),
         "iconURL": src["iconURL"],
         "tintColor": src["tintColor"],
         "screenshotURLs": [],

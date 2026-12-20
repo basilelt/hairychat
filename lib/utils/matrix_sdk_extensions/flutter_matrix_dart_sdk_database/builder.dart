@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
+import 'package:fluffychat/utils/notifications/apns.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/secure_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -55,7 +56,7 @@ Future<Directory?> getFileStorageLocation() async {
     late final Directory temporaryDirectory;
     if (PlatformInfos.isIOS) {
       final containerPath = await PathProviderFoundation().getContainerPath(
-        appGroupIdentifier: 'group.io.github.basilelt.hairychat',
+        appGroupIdentifier: await Apns.appGroup(),
       );
       temporaryDirectory = Directory(containerPath!);
     } else if (PlatformInfos.isLinux) {
@@ -130,7 +131,7 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
   final secureStorage = cipher == null
       ? null
       : FlutterSecureStorage(
-          iOptions: iosOptions,
+          iOptions: await getIosOptions(),
           mOptions: macOsStorageOptions,
         );
 
@@ -153,7 +154,7 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
 Future<String> getDatabaseDirectory() async {
   if (PlatformInfos.isIOS) {
     final containerPath = await PathProviderFoundation().getContainerPath(
-      appGroupIdentifier: 'group.io.github.basilelt.hairychat',
+      appGroupIdentifier: await Apns.appGroup(),
     );
     if (containerPath == null) {
       Logs().w('No container path found for iOS app!');

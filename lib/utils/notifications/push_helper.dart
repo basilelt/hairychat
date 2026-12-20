@@ -15,6 +15,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:fluffychat/utils/notifications/apns.dart';
 import 'package:fluffychat/utils/notifications/call_kit_params.dart';
 import 'package:fluffychat/utils/notifications/cancel_notifications_on_sync.dart';
 import 'package:fluffychat/utils/notifications/notification_avatar_extension.dart';
@@ -604,6 +605,7 @@ Future<void> cancelRoomNotifications(
   String roomId,
 ) async {
   try {
+    if (PlatformInfos.isIOS) await Apns.removeDelivered(clientName, roomId);
     if (PlatformInfos.isCupertinoStyle || PlatformInfos.isWeb) {
       for (final notification in await plugin.getActiveNotifications()) {
         final payload = FluffyChatPushPayload.fromString(

@@ -36,7 +36,12 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
     final delete = await showModalActionPopup<bool>(
       context: context,
       title: pusher.deviceDisplayName,
-      message: '${pusher.appDisplayName} (${pusher.appId})',
+      message: [
+        '${pusher.appDisplayName} (${pusher.appId})',
+        for (final key in ['apns_topic', 'apns_environment'])
+          if (pusher.data.additionalProperties[key] case final String value)
+            '$key: $value',
+      ].join('\n'),
       cancelLabel: L10n.of(context).cancel,
       actions: [
         AdaptiveModalAction(
