@@ -49,7 +49,7 @@ Future<void> sendKlipyGif(
   await room.sendEvent(
     {
       'msgtype': MessageTypes.Image,
-      'body': gif.title,
+      'body': filename,
       'filename': filename,
       'url': uri.toString(),
       'info': {
