@@ -411,18 +411,26 @@ void main() {
           await dismiss();
         }
         await AppSettings.fitDiscordLimit.setItem(false);
-        final replyTarget = room.lastEvent!;
+        final timeline = await room.getTimeline();
+        final replyTarget = timeline.events.firstWhere(
+          (e) =>
+              e.type == EventTypes.Message &&
+              e.messageType == MessageTypes.Text &&
+              e.relationshipType == null,
+        );
         await openSendDialog(room, '$media/photo.png', inReplyTo: replyTarget);
         await shot(t, '66-send-photo-nofit');
         await t.tap(find.byKey(const ValueKey('send_file_send_button')));
-        await pumpFor(t, const Duration(seconds: 3));
+        await until(t, 'image sent as a reply', () {
+          final sent = room.lastEvent;
+          return sent != null &&
+              sent.status.isSent &&
+              sent.messageType == MessageTypes.Image &&
+              sent.inReplyToEventId(includingFallback: false) ==
+                  replyTarget.eventId;
+        });
+        await pumpFor(t, const Duration(seconds: 1));
         await shot(t, '67-image-sent');
-        final sent = room.lastEvent!;
-        if (sent.messageType != MessageTypes.Image ||
-            sent.relationshipType != RelationshipTypes.reply ||
-            sent.relationshipEventId != replyTarget.eventId) {
-          throw StateError('image was not sent as a reply');
-        }
       });
 
       await step('room-details', () async {
