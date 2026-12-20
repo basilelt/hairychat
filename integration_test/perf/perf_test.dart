@@ -225,9 +225,12 @@ void main() {
 
       ChatListController chatList() =>
           widgetTester.state<ChatListController>(find.byType(ChatList));
-      Finder searchField() => find.byWidgetPredicate(
-        (w) => w is TextField && w.controller == chatList().searchController,
-      );
+      Future<void> search(String text) async {
+        final c = chatList();
+        c.searchController.text = text;
+        c.onSearchEnter(text);
+        await settle();
+      }
 
       void printSearchState(String step) {
         final c = chatList();
@@ -240,26 +243,21 @@ void main() {
       }
 
       await scenario('chat_list_search', () async {
-        await tap(searchField());
-        await widgetTester.enterText(searchField(), 'Group 01');
-        await settle();
+        await search('Group 01');
         printSearchState('typed');
-        await widgetTester.enterText(searchField(), '');
-        await settle();
+        await search('');
         printSearchState('cleared');
       });
 
       await scenario(
         'chat_list_search_clear',
         setup: () async {
-          await tap(searchField());
-          await widgetTester.enterText(searchField(), 'Group 01');
-          await settle();
+          await search('Group 01');
           printSearchState('typed');
         },
         () async {
-          await widgetTester.enterText(searchField(), '');
-          await settle();
+          await search('');
+          printSearchState('cleared');
         },
       );
 
