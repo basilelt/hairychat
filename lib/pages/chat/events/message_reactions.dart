@@ -6,6 +6,7 @@
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -63,6 +64,13 @@ class MessageReactions extends StatelessWidget {
               count: r.count,
               reacted: r.reacted,
               sending: r.sending,
+              reactorNames: r.reactors!
+                  .map(
+                    (u) => u.id == client.userID
+                        ? L10n.of(context).you
+                        : u.calcDisplayname(),
+                  )
+                  .toList(),
               onTap: () {
                 if (r.reacted) {
                   final evt = allReactionEvents.firstWhereOrNull(
@@ -87,6 +95,10 @@ class MessageReactions extends StatelessWidget {
                 client: client,
                 reactionEntry: r,
               ).show(context),
+              onSecondaryTap: () async => await _AdaptableReactorsDialog(
+                client: client,
+                reactionEntry: r,
+              ).show(context),
             ),
           ),
         ],
@@ -100,17 +112,29 @@ class _Reaction extends StatelessWidget {
   final int count;
   final bool? reacted;
   final bool sending;
+  final List<String> reactorNames;
   final void Function()? onTap;
   final void Function()? onLongPress;
+  final void Function()? onSecondaryTap;
 
   const _Reaction({
     required this.reactionKey,
     required this.count,
     required this.reacted,
     required this.sending,
+    required this.reactorNames,
     required this.onTap,
     required this.onLongPress,
+    required this.onSecondaryTap,
   });
+
+  static const _maxTooltipNames = 10;
+
+  String _reactorsText(BuildContext context) {
+    final shown = reactorNames.take(_maxTooltipNames).join(', ');
+    final more = reactorNames.length - _maxTooltipNames;
+    return more > 0 ? '$shown ${L10n.of(context).andCountMore(more)}' : shown;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -131,10 +155,22 @@ class _Reaction extends StatelessWidget {
         renderKey = renderKey.getRange(0, 9) + Characters('…');
       }
       content = Text(renderKey.toString(), style: textStyle);
+      if (PlatformInfos.isCupertinoStyle && renderKey.length == 1) {
+        // Apple Color Emoji glyphs end with ~0.27em of empty advance and sit
+        // ~0.1em low, which pushes the emoji off the pill's center.
+        content = Transform.translate(
+          offset: Offset(
+            textStyle.fontSize! * 0.135,
+            -textStyle.fontSize! * 0.05,
+          ),
+          child: content,
+        );
+      }
     }
     final reaction = InkWell(
       onTap: () => onTap != null ? onTap!() : null,
       onLongPress: () => onLongPress != null ? onLongPress!() : null,
+      onSecondaryTap: () => onSecondaryTap != null ? onSecondaryTap!() : null,
       borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
       child: Container(
         decoration: BoxDecoration(
@@ -159,9 +195,33 @@ class _Reaction extends StatelessWidget {
         ),
       ),
     );
-    return sending
-        ? Tooltip(message: L10n.of(context).sending, child: reaction)
-        : reaction;
+    if (sending) {
+      return Tooltip(message: L10n.of(context).sending, child: reaction);
+    }
+    return Tooltip(
+      triggerMode: TooltipTriggerMode.manual,
+      waitDuration: const Duration(milliseconds: 300),
+      richMessage: TextSpan(
+        children: [
+          if (reactionKey.startsWith('mxc://'))
+            WidgetSpan(
+              child: MxcImage(
+                uri: Uri.parse(reactionKey),
+                width: 32,
+                height: 32,
+                animated: false,
+                isThumbnail: false,
+              ),
+            )
+          else
+            TextSpan(text: reactionKey, style: const TextStyle(fontSize: 24)),
+          const TextSpan(text: '\n'),
+          TextSpan(text: _reactorsText(context)),
+        ],
+      ),
+      textAlign: TextAlign.center,
+      child: reaction,
+    );
   }
 }
 
