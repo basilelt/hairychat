@@ -538,24 +538,18 @@ Future<VoiceSource> loadVoiceSource(
       .trim()
       .toLowerCase();
   final mxc = event.attachmentOrThumbnailMxcUrl();
-  File? cached;
+  File? raw;
   if (!kIsWeb && mxc != null) {
     final dir = await getTemporaryDirectory();
-    final name = event.body;
-    final ext =
-        extensionFromMime(mime) ??
-        (name.contains('.') ? name.split('.').last.toLowerCase() : 'audio');
-    cached = File(
-      '${dir.path}/voice_${Uri.encodeComponent(mxc.pathSegments.last)}.$ext',
+    raw = File(
+      '${dir.path}/voice_${Uri.encodeComponent(mxc.pathSegments.last)}.raw',
     );
   }
-  final isAppleOgg =
-      !kIsWeb && (Platform.isIOS || Platform.isMacOS) && mime == 'audio/ogg';
-  final playable = isAppleOgg && cached != null
-      ? File('${cached.path}.caf')
-      : cached;
-  if (playable != null && await playable.exists()) {
-    return VoiceSource(path: playable.path, mimeType: mime);
+  if (raw != null && await raw.exists()) {
+    final playable = await _playableFile(raw, mime);
+    if (playable != null) {
+      return VoiceSource(path: playable.path, mimeType: mime);
+    }
   }
 
   final size = info?.tryGet<int>('size');
@@ -564,15 +558,56 @@ Future<VoiceSource> loadVoiceSource(
         ? (received) => progress(received / size < 1 ? received / size : null)
         : null,
   );
-  if (cached == null) {
+  if (raw == null) {
     return VoiceSource(bytes: file.bytes, mimeType: file.mimeType);
   }
-  await cached.writeAsBytes(file.bytes);
-  if (isAppleOgg) {
-    await OggCafConverter().convertOggToCaf(
-      input: cached.path,
-      output: playable!.path,
-    );
-  }
+  await raw.writeAsBytes(file.bytes);
+  final playable = await _playableFile(raw, mime, create: true);
   return VoiceSource(path: playable!.path, mimeType: mime);
+}
+
+Future<File?> _playableFile(
+  File raw,
+  String mime, {
+  bool create = false,
+}) async {
+  if (kIsWeb || !(Platform.isIOS || Platform.isMacOS)) return raw;
+  final handle = await raw.open();
+  final Uint8List header;
+  try {
+    header = await handle.read(16);
+  } finally {
+    await handle.close();
+  }
+  final base = raw.path.substring(0, raw.path.length - '.raw'.length);
+  final ext = audioExtensionFromHeader(header) ?? extensionFromMime(mime);
+  final convertToCaf = ext == 'ogg';
+  final playable = File('$base.${convertToCaf ? 'caf' : ext ?? 'audio'}');
+  if (await playable.exists()) return playable;
+  if (!create) return null;
+  final partial = '${playable.path}.part';
+  if (convertToCaf) {
+    await OggCafConverter().convertOggToCaf(input: raw.path, output: partial);
+  } else {
+    await raw.copy(partial);
+  }
+  return File(partial).rename(playable.path);
+}
+
+@visibleForTesting
+String? audioExtensionFromHeader(List<int> h) {
+  bool at(int offset, List<int> sig) =>
+      h.length >= offset + sig.length &&
+      Iterable<int>.generate(sig.length).every((i) => h[offset + i] == sig[i]);
+  if (at(0, 'OggS'.codeUnits)) return 'ogg';
+  if (at(4, 'ftyp'.codeUnits)) return 'm4a';
+  if (at(0, 'caff'.codeUnits)) return 'caf';
+  if (at(0, 'RIFF'.codeUnits) && at(8, 'WAVE'.codeUnits)) return 'wav';
+  if (at(0, 'fLaC'.codeUnits)) return 'flac';
+  if (at(0, '#!AMR'.codeUnits)) return 'amr';
+  if (at(0, 'ID3'.codeUnits)) return 'mp3';
+  if (at(0, [0x1A, 0x45, 0xDF, 0xA3])) return 'webm';
+  if (h.length >= 2 && h[0] == 0xFF && (h[1] & 0xF6) == 0xF0) return 'aac';
+  if (h.length >= 2 && h[0] == 0xFF && (h[1] & 0xE0) == 0xE0) return 'mp3';
+  return null;
 }

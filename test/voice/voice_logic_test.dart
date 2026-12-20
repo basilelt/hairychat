@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:fluffychat/utils/voice/voice_earpiece.dart';
+import 'package:fluffychat/utils/voice/voice_player_controller.dart';
 import 'package:fluffychat/utils/voice/voice_prefs.dart';
 import 'package:fluffychat/utils/voice/voice_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -193,6 +194,27 @@ void main() {
       sensor.add(true);
       await pumpEventQueue();
       expect(log, ['route:true', 'screen:true']);
+    });
+  });
+
+  group('audioExtensionFromHeader', () {
+    List<int> h(String ascii, {int at = 0}) =>
+        List.filled(at, 0) + ascii.codeUnits + List.filled(8, 0);
+
+    test('detects the real container, whatever the mimetype says', () {
+      expect(audioExtensionFromHeader(h('OggS')), 'ogg');
+      expect(audioExtensionFromHeader(h('ftypM4A ', at: 4)), 'm4a');
+      expect(audioExtensionFromHeader(h('caff')), 'caf');
+      expect(audioExtensionFromHeader(h('RIFF0000WAVE')), 'wav');
+      expect(audioExtensionFromHeader(h('ID3')), 'mp3');
+      expect(audioExtensionFromHeader([0xFF, 0xF1, 0, 0]), 'aac');
+      expect(audioExtensionFromHeader([0xFF, 0xFB, 0, 0]), 'mp3');
+      expect(audioExtensionFromHeader([0x1A, 0x45, 0xDF, 0xA3]), 'webm');
+    });
+
+    test('returns null for unknown or short headers', () {
+      expect(audioExtensionFromHeader([]), isNull);
+      expect(audioExtensionFromHeader(h('nope')), isNull);
     });
   });
 }
