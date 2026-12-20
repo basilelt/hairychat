@@ -3339,5 +3339,14 @@
     "translationOnServer": "Translate on my HairyChat server",
     "translationOnServerDescription": "No models needed on this device. The server is one of your own devices: it reads the message itself through your end-to-end encrypted transcript sync.",
     "addACaption": "Add a caption...",
-    "sendInOriginalQuality": "Send in original quality"
+    "sendInOriginalQuality": "Send in original quality",
+    "andCountMore": "and {count} more",
+    "@andCountMore": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    }
 }
