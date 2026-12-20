@@ -223,8 +223,14 @@ void main() {
         await flingList(list, times: 4, dy: 900);
       });
 
+      ChatListController chatList() =>
+          widgetTester.state<ChatListController>(find.byType(ChatList));
+      Finder searchField() => find.byWidgetPredicate(
+        (w) => w is TextField && w.controller == chatList().searchController,
+      );
+
       void printSearchState(String step) {
-        final c = widgetTester.state<ChatListController>(find.byType(ChatList));
+        final c = chatList();
         // ignore: avoid_print
         print(
           'PERF_PHASE search step=$step rooms=${client().rooms.length} '
@@ -234,11 +240,11 @@ void main() {
       }
 
       await scenario('chat_list_search', () async {
-        await tap(find.byType(TextField).first);
-        await widgetTester.enterText(find.byType(TextField).first, 'Group 01');
+        await tap(searchField());
+        await widgetTester.enterText(searchField(), 'Group 01');
         await settle();
         printSearchState('typed');
-        await widgetTester.enterText(find.byType(TextField).first, '');
+        await widgetTester.enterText(searchField(), '');
         await settle();
         printSearchState('cleared');
       });
@@ -246,16 +252,13 @@ void main() {
       await scenario(
         'chat_list_search_clear',
         setup: () async {
-          await tap(find.byType(TextField).first);
-          await widgetTester.enterText(
-            find.byType(TextField).first,
-            'Group 01',
-          );
+          await tap(searchField());
+          await widgetTester.enterText(searchField(), 'Group 01');
           await settle();
           printSearchState('typed');
         },
         () async {
-          await widgetTester.enterText(find.byType(TextField).first, '');
+          await widgetTester.enterText(searchField(), '');
           await settle();
         },
       );
