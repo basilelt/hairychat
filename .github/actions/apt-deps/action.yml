@@ -19,6 +19,7 @@ runs:
     - name: Prepare apt
       shell: bash
       run: |
+        sudo find /etc/apt/sources.list.d -type f ! -name 'ubuntu.sources' -delete
         printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/99ci >/dev/null
         if [ "$(uname -m)" = x86_64 ] && grep -qs 'mirror+file:/etc/apt/apt-mirrors.txt' /etc/apt/sources.list.d/ubuntu.sources; then
           sudo sed -i 's#mirror+file:/etc/apt/apt-mirrors.txt#http://archive.ubuntu.com/ubuntu/#' /etc/apt/sources.list.d/ubuntu.sources
@@ -28,6 +29,7 @@ runs:
           echo "ImageVersion=${ImageVersion:-unknown}"
         } >> "$GITHUB_ENV"
     - uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
+      continue-on-error: true
       with:
         packages: ${{ inputs.packages }}
         version: ${{ env.ImageOS }}-${{ env.ImageVersion }}
