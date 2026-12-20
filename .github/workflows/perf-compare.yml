@@ -11,7 +11,7 @@ on:
         default: "1500"
       scenarios:
         description: Comma-separated scenarios
-        default: chat_list_search
+        default: chat_list_search,chat_list_search_clear
       runs:
         description: Runs per ref
         default: "3"
@@ -32,8 +32,11 @@ jobs:
         side: [base, head]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ matrix.side == 'base' && (inputs.base || 'main') || github.sha }}
+      - name: Use the base app code with this harness
+        if: matrix.side == 'base'
+        run: |
+          git fetch --depth=1 origin "${{ inputs.base || 'main' }}"
+          git checkout FETCH_HEAD -- lib
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version-file: .fvmrc
@@ -61,7 +64,7 @@ jobs:
       - name: Run scenarios
         env:
           PERF_LIVE: "0"
-          PERF_ONLY: startup_to_chat_list,${{ inputs.scenarios || 'chat_list_search' }}
+          PERF_ONLY: startup_to_chat_list,${{ inputs.scenarios || 'chat_list_search,chat_list_search_clear' }}
         run: |
           for i in $(seq "${{ inputs.runs || '3' }}"); do
             integration_test/perf/run.sh scenarios "run$i"

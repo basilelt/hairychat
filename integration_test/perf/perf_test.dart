@@ -223,13 +223,42 @@ void main() {
         await flingList(list, times: 4, dy: 900);
       });
 
+      void printSearchState(String step) {
+        final c = widgetTester.state<ChatListController>(find.byType(ChatList));
+        // ignore: avoid_print
+        print(
+          'PERF_PHASE search step=$step rooms=${client().rooms.length} '
+          'searchMode=${c.isSearchMode} text="${c.searchController.text}" '
+          'items=${find.byType(ChatListItem).evaluate().length}',
+        );
+      }
+
       await scenario('chat_list_search', () async {
         await tap(find.byType(TextField).first);
         await widgetTester.enterText(find.byType(TextField).first, 'Group 01');
         await settle();
+        printSearchState('typed');
         await widgetTester.enterText(find.byType(TextField).first, '');
         await settle();
+        printSearchState('cleared');
       });
+
+      await scenario(
+        'chat_list_search_clear',
+        setup: () async {
+          await tap(find.byType(TextField).first);
+          await widgetTester.enterText(
+            find.byType(TextField).first,
+            'Group 01',
+          );
+          await settle();
+          printSearchState('typed');
+        },
+        () async {
+          await widgetTester.enterText(find.byType(TextField).first, '');
+          await settle();
+        },
+      );
 
       await scenario('chat_list_filter_chips', () async {
         for (var i = 1; i < 4; i++) {
