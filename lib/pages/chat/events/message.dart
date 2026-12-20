@@ -524,7 +524,8 @@ class Message extends StatelessWidget {
                                                           child: ReplyContent(
                                                             replyEvent,
                                                             ownMessage:
-                                                                ownMessage,
+                                                                ownMessage &&
+                                                                !noBubble,
                                                             timeline: timeline,
                                                           ),
                                                         ),

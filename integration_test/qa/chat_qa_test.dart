@@ -183,7 +183,11 @@ void main() {
       await pumpFor(t, const Duration(milliseconds: 500));
     }
 
-    Future<void> openSendDialog(Room room, String path) async {
+    Future<void> openSendDialog(
+      Room room,
+      String path, {
+      Event? inReplyTo,
+    }) async {
       final ctx = t.element(find.byType(Scaffold).first);
       unawaited(
         showDialog(
@@ -194,6 +198,7 @@ void main() {
             outerContext: ctx,
             threadLastEventId: null,
             threadRootEventId: null,
+            inReplyTo: inReplyTo,
           ),
         ),
       );
@@ -406,10 +411,25 @@ void main() {
           await dismiss();
         }
         await AppSettings.fitDiscordLimit.setItem(false);
-        await openSendDialog(room, '$media/photo.png');
+        final timeline = await room.getTimeline();
+        final replyTarget = timeline.events.firstWhere(
+          (e) =>
+              e.type == EventTypes.Message &&
+              e.messageType == MessageTypes.Text &&
+              e.relationshipType == null,
+        );
+        await openSendDialog(room, '$media/photo.png', inReplyTo: replyTarget);
         await shot(t, '66-send-photo-nofit');
-        await t.tap(find.text('Send'));
-        await pumpFor(t, const Duration(seconds: 3));
+        await t.tap(find.byKey(const ValueKey('send_file_send_button')));
+        await until(t, 'image sent as a reply', () {
+          final sent = room.lastEvent;
+          return sent != null &&
+              sent.status.isSent &&
+              sent.messageType == MessageTypes.Image &&
+              sent.inReplyToEventId(includingFallback: false) ==
+                  replyTarget.eventId;
+        });
+        await pumpFor(t, const Duration(seconds: 1));
         await shot(t, '67-image-sent');
       });
 

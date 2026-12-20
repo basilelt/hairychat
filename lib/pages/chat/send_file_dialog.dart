@@ -9,10 +9,11 @@ import 'dart:ui' as ui;
 import 'package:async/async.dart' show Result;
 import 'package:crop_image/crop_image.dart';
 import 'package:cross_file/cross_file.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/chat/events/reply_content.dart';
 import 'package:fluffychat/pages/chat/image_edit_geometry.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -25,8 +26,6 @@ import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/show_scaffold_dialog.dart';
 import 'package:fluffychat/utils/size_string.dart';
 import 'package:fluffychat/utils/start_push_foreground_service.dart';
-import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
-import 'package:fluffychat/widgets/adaptive_dialogs/dialog_text_field.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Result;
@@ -39,6 +38,7 @@ class SendFileDialog extends StatefulWidget {
   final List<XFile> files;
   final BuildContext outerContext;
   final EventId? threadLastEventId, threadRootEventId;
+  final Event? inReplyTo;
 
   const SendFileDialog({
     required this.room,
@@ -46,6 +46,7 @@ class SendFileDialog extends StatefulWidget {
     required this.outerContext,
     required this.threadLastEventId,
     required this.threadRootEventId,
+    this.inReplyTo,
     super.key,
   });
 
@@ -60,13 +61,23 @@ class SendFileDialogState extends State<SendFileDialog> {
   /// Images smaller than 20kb don't need compression.
   static const int minSizeToCompress = 20 * 1000;
 
-  final TextEditingController _labelTextController = TextEditingController();
+  final TextEditingController _captionController = TextEditingController();
+  final PageController _pageController = PageController();
+  int _index = 0;
 
   /// Mutable working copy of [SendFileDialog.files]. Editing an image replaces
   /// its entry with a new [XFile] whose bytes, mimetype and filename extension
   /// all reflect the edit result (always PNG). Keeping bytes + mimetype in one
   /// object avoids drift between the preview, the upload and the extension.
   late final List<XFile> _files = List<XFile>.of(widget.files);
+  late final List<String> _captions = List<String>.filled(
+    _files.length,
+    '',
+    growable: true,
+  );
+  late final List<Future<Uint8List?>> _previews = _files
+      .map(_loadPreview)
+      .toList();
 
   late bool _fit = AppSettings.fitDiscordLimit.value;
   final int _fitTargetBytes = configuredFitTargetBytes;
@@ -76,6 +87,20 @@ class SendFileDialogState extends State<SendFileDialog> {
       Future.wait(_files.map((file) => describeFit(file, _fitTargetBytes)));
 
   String get _fitTargetLabel => '${formatMb(_fitTargetBytes / 1000000)} MB';
+
+  static String? _typeOf(XFile file) =>
+      (file.mimeType ?? lookupMimeType(file.name))?.split('/').first;
+
+  static Future<Uint8List?> _loadPreview(XFile file) async {
+    switch (_typeOf(file)) {
+      case 'image':
+        return file.readAsBytes();
+      case 'video':
+        return (await file.getVideoThumbnail())?.bytes;
+      default:
+        return null;
+    }
+  }
 
   Future<void> _editImage(int index) async {
     final bytes = await _files[index].readAsBytes();
@@ -95,7 +120,33 @@ class SendFileDialogState extends State<SendFileDialog> {
         name: '$baseName.png',
         length: result.length,
       );
+      _previews[index] = Future.value(result);
       _fitInfos = _describeFiles();
+    });
+  }
+
+  void _selectPage(int index) {
+    setState(() {
+      _index = index;
+      _captionController.text = _captions[index];
+    });
+  }
+
+  void _removeFile(int index) {
+    if (_files.length == 1) {
+      Navigator.of(context, rootNavigator: false).pop();
+      return;
+    }
+    setState(() {
+      _files.removeAt(index);
+      _captions.removeAt(index);
+      _previews.removeAt(index);
+      _fitInfos = _describeFiles();
+      _index = _index.clamp(0, _files.length - 1);
+      _captionController.text = _captions[_index];
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_pageController.hasClients) _pageController.jumpToPage(_index);
     });
   }
 
@@ -103,8 +154,8 @@ class SendFileDialogState extends State<SendFileDialog> {
     XFile xfile,
     FitInfo info,
     ScaffoldMessengerState scaffoldMessenger,
+    L10n l10n,
   ) async {
-    final l10n = L10n.of(context);
     final token = FitCancelToken();
     final progress = ValueNotifier<double?>(null);
     showFitProgressSnackBar(
@@ -129,7 +180,7 @@ class SendFileDialogState extends State<SendFileDialog> {
     }
     if (!ForegroundServices.platformSupported) {
       scaffoldMessenger.showLoadingSnackBar(
-        l10n.sendingFilesDoNotExit(widget.files.length),
+        l10n.sendingFilesDoNotExit(_files.length),
       );
     }
     if (prepared.stillTooBig) {
@@ -146,7 +197,7 @@ class SendFileDialogState extends State<SendFileDialog> {
     return prepared;
   }
 
-  Future<void> _send(String? uniqueFileType) async {
+  Future<void> _send() async {
     final l10n = L10n.of(context);
     final scaffoldMessenger = ScaffoldMessenger.of(widget.outerContext);
 
@@ -160,7 +211,7 @@ class SendFileDialogState extends State<SendFileDialog> {
       await ForegroundServices.startService('send_files');
     } else {
       scaffoldMessenger.showLoadingSnackBar(
-        l10n.sendingFilesDoNotExit(widget.files.length),
+        l10n.sendingFilesDoNotExit(_files.length),
       );
     }
     try {
@@ -187,7 +238,7 @@ class SendFileDialogState extends State<SendFileDialog> {
         }
       }
       if (!mounted) return;
-      Navigator.of(context, rootNavigator: false).pop();
+      Navigator.of(context, rootNavigator: false).pop(true);
       final clientConfig = await Result.capture(widget.room.client.getConfig());
       final maxUploadSize =
           clientConfig.asValue?.value.mUploadSize ?? 100 * 1000 * 1000;
@@ -201,7 +252,7 @@ class SendFileDialogState extends State<SendFileDialog> {
         final fitInfo = fitInfos?[i];
         final prepared =
             fitInfo != null && fitInfo.needsFit && fitInfo.supported
-            ? await _fitFile(xfile, fitInfo, scaffoldMessenger)
+            ? await _fitFile(xfile, fitInfo, scaffoldMessenger, l10n)
             : null;
 
         // Generate video thumbnail
@@ -230,7 +281,7 @@ class SendFileDialogState extends State<SendFileDialog> {
           scaffoldMessenger.clearSnackBars();
           if (!ForegroundServices.platformSupported) {
             scaffoldMessenger.showLoadingSnackBar(
-              l10n.sendingFilesDoNotExit(widget.files.length),
+              l10n.sendingFilesDoNotExit(_files.length),
             );
           }
         } else {
@@ -246,12 +297,13 @@ class SendFileDialogState extends State<SendFileDialog> {
           throw FileTooBigMatrixException(file.bytes.length, maxUploadSize);
         }
 
-        final label = _labelTextController.text.trim();
+        final label = _captions[i].trim();
         final extraContent = <String, dynamic>{};
         if (label.isNotEmpty) extraContent['body'] = label;
         if (spoiler) {
           extraContent['page.codeberg.everypizza.msc4193.spoiler'] = {};
         }
+        final inReplyTo = i == 0 ? widget.inReplyTo : null;
 
         try {
           await widget.room.sendFileEvent(
@@ -259,6 +311,7 @@ class SendFileDialogState extends State<SendFileDialog> {
             thumbnail: thumbnail,
             shrinkImageMaxDimension: shrinkMaxDimension,
             extraContent: extraContent.isEmpty ? null : extraContent,
+            inReplyTo: inReplyTo,
             threadRootEventId: widget.threadRootEventId,
             threadLastEventId: widget.threadLastEventId,
           );
@@ -278,6 +331,7 @@ class SendFileDialogState extends State<SendFileDialog> {
             thumbnail: thumbnail,
             shrinkImageMaxDimension: shrinkMaxDimension,
             extraContent: extraContent.isEmpty ? null : extraContent,
+            inReplyTo: inReplyTo,
             threadRootEventId: widget.threadRootEventId,
             threadLastEventId: widget.threadLastEventId,
           );
@@ -292,332 +346,317 @@ class SendFileDialogState extends State<SendFileDialog> {
         scaffoldMessenger.clearSnackBars();
       }
     }
-
-    return;
-  }
-
-  Future<String> _calcCombinedFileSize() async {
-    final lengths = await Future.wait(_files.map((file) => file.length()));
-    return lengths.fold<double>(0, (p, length) => p + length).sizeString;
   }
 
   @override
   void dispose() {
-    _labelTextController.dispose();
+    _captionController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final appTheme = Theme.of(context);
+    final theme = FluffyThemes.buildTheme(
+      context,
+      Brightness.dark,
+      appTheme.colorScheme.primary,
+    );
+    final l10n = L10n.of(context);
 
-    var sendStr = L10n.of(context).sendFile;
-    final uniqueFileType = _files
-        .map((file) => file.mimeType ?? lookupMimeType(file.name))
-        .map((mimeType) => mimeType?.split('/').first)
-        .toSet()
-        .singleOrNull;
-
-    final fileName = _files.length == 1
-        ? _files.single.name
-        : L10n.of(context).countFiles(_files.length);
-    final fileTypes = _files
-        .map((file) => file.name.split('.').last)
-        .toSet()
-        .join(', ')
-        .toUpperCase();
-
-    if (uniqueFileType == 'image') {
-      if (_files.length == 1) {
-        sendStr = L10n.of(context).sendImage;
-      } else {
-        sendStr = L10n.of(context).sendImages(_files.length);
-      }
-    } else if (uniqueFileType == 'audio') {
-      sendStr = L10n.of(context).sendAudio;
-    } else if (uniqueFileType == 'video') {
-      sendStr = L10n.of(context).sendVideo;
-    }
-
+    final types = _files.map(_typeOf).toSet();
+    final uniqueFileType = types.singleOrNull;
+    final hasMedia = types.contains('image') || types.contains('video');
     final compressionSupported =
         uniqueFileType != 'video' || PlatformInfos.isMobile;
+    final inReplyTo = widget.inReplyTo;
 
-    return FutureBuilder<String>(
-      future: _calcCombinedFileSize(),
-      builder: (context, snapshot) {
-        final sizeString =
-            snapshot.data ?? L10n.of(context).calculatingFileSize;
-
-        return AlertDialog.adaptive(
-          title: Text(sendStr),
-          content: SizedBox(
-            width: 256,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: .min,
-                children: [
-                  const SizedBox(height: 12),
-                  if (uniqueFileType == 'image')
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: SizedBox(
-                        height: 256,
-                        child: Center(
-                          child: ListView.builder(
-                            shrinkWrap: true,
-                            itemCount: _files.length,
-                            scrollDirection: Axis.horizontal,
-                            itemBuilder: (context, i) => Padding(
-                              padding: const EdgeInsets.only(right: 8.0),
-                              child: Stack(
-                                children: [
-                                  Material(
-                                    borderRadius: BorderRadius.circular(
-                                      AppConfig.borderRadius / 2,
-                                    ),
-                                    color: Colors.black,
-                                    clipBehavior: Clip.hardEdge,
-                                    child: FutureBuilder(
-                                      future: _files[i].readAsBytes(),
-                                      builder: (context, snapshot) {
-                                        final bytes = snapshot.data;
-                                        if (bytes == null) {
-                                          return const Center(
-                                            child:
-                                                CircularProgressIndicator.adaptive(),
-                                          );
-                                        }
-                                        if (snapshot.error != null) {
-                                          Logs().w(
-                                            'Unable to preview image',
-                                            snapshot.error,
-                                            snapshot.stackTrace,
-                                          );
-                                          return const Center(
-                                            child: SizedBox(
-                                              width: 256,
-                                              height: 256,
-                                              child: Icon(
-                                                Icons.broken_image_outlined,
-                                                size: 64,
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                        return Image.memory(
-                                          bytes,
-                                          height: 256,
-                                          width: _files.length == 1
-                                              ? 256 - 36
-                                              : null,
-                                          fit: BoxFit.contain,
-                                          errorBuilder: (context, e, s) {
-                                            Logs().w(
-                                              'Unable to preview image',
-                                              e,
-                                              s,
-                                            );
-                                            return const Center(
-                                              child: SizedBox(
-                                                width: 256,
-                                                height: 256,
-                                                child: Icon(
-                                                  Icons.broken_image_outlined,
-                                                  size: 64,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  Positioned(
-                                    top: 4,
-                                    right: 4,
-                                    child: Material(
-                                      color: Colors.black54,
-                                      shape: const CircleBorder(),
-                                      child: IconButton(
-                                        tooltip: L10n.of(context).editImage,
-                                        icon: const Icon(
-                                          Icons.edit_outlined,
-                                          color: Colors.white,
-                                          size: 20,
-                                        ),
-                                        onPressed: () => _editImage(i),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (uniqueFileType != 'image')
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            uniqueFileType == null
-                                ? Icons.description_outlined
-                                : uniqueFileType == 'video'
-                                ? Icons.video_file_outlined
-                                : uniqueFileType == 'audio'
-                                ? Icons.audio_file_outlined
-                                : Icons.description_outlined,
-                            size: 32,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: .min,
-                              crossAxisAlignment: .start,
-                              children: [
-                                Text(
-                                  fileName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  '$sizeString - $fileTypes',
-                                  style: theme.textTheme.labelSmall,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (_files.length == 1)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: DialogTextField(
-                        controller: _labelTextController,
-                        labelText: L10n.of(context).optionalMessage,
-                        minLines: 1,
-                        maxLines: 1,
-                        maxLength: 255,
-                        counterText: '',
-                      ),
-                    ),
-                  // Workaround for SwitchListTile.adaptive crashes in CupertinoDialog
-                  if ({'image', 'video'}.contains(uniqueFileType)) ...[
-                    _SendFileDialogToggle(
-                      text: L10n.of(context).compress,
-                      value: compressionSupported && compress,
-                      onChanged: compressionSupported
-                          ? (v) => setState(() => compress = v)
-                          : null,
-                      children: [
-                        if (!compress)
-                          Text(
-                            ' ($sizeString)',
-                            style: theme.textTheme.labelSmall,
-                          ),
-                        if (!compressionSupported)
-                          Text(
-                            L10n.of(context).notSupportedOnThisDevice,
-                            style: theme.textTheme.labelSmall,
-                          ),
-                      ],
-                    ),
-                    _SendFileDialogToggle(
-                      text: L10n.of(context).spoiler,
-                      value: spoiler,
-                      onChanged: (v) => setState(() => spoiler = v),
-                    ),
-                  ],
-                  FutureBuilder<List<FitInfo>>(
-                    future: _fitInfos,
-                    builder: (context, fitSnapshot) {
-                      final infos = fitSnapshot.data;
-                      if (infos == null ||
-                          !infos.any(
-                            (i) => i.kind != FitKind.other && i.supported,
-                          )) {
-                        return const SizedBox.shrink();
-                      }
-                      final l10n = L10n.of(context);
-                      final needing = infos.where(
-                        (i) => i.needsFit && i.supported,
-                      );
-                      final original = infos.fold<double>(
-                        0,
-                        (p, i) => p + i.originalBytes,
-                      );
-                      final String detail;
-                      if (needing.isEmpty) {
-                        detail = l10n.fitSizeWithinLimit(original.sizeString);
-                      } else {
-                        final estimate = infos.fold<double>(
-                          0,
-                          (p, i) =>
-                              p +
-                              (i.needsFit && i.supported
-                                  ? i.estimatedBytes ?? _fitTargetBytes
-                                  : i.originalBytes),
-                        );
-                        detail = l10n.fitSizeEstimate(
-                          original.sizeString,
-                          estimate.sizeString,
-                        );
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Row(
-                          crossAxisAlignment: .center,
-                          children: [
-                            Material(
-                              type: MaterialType.transparency,
-                              child: Checkbox(
-                                key: const ValueKey('send_fit_checkbox'),
-                                value: _fit,
-                                onChanged: (v) =>
-                                    setState(() => _fit = v ?? false),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: .min,
-                                crossAxisAlignment: .start,
-                                children: [
-                                  Text(
-                                    l10n.fitCompressTo(_fitTargetLabel),
-                                    style: theme.textTheme.titleMedium,
-                                  ),
-                                  Text(
-                                    detail,
-                                    style: theme.textTheme.labelSmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          leading: CloseButton(
+            onPressed: () => Navigator.of(context, rootNavigator: false).pop(),
+          ),
+          title: _files.length > 1
+              ? Text('${_index + 1} / ${_files.length}')
+              : null,
+          actions: [
+            if (_typeOf(_files[_index]) == 'image')
+              IconButton(
+                tooltip: l10n.editImage,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _editImage(_index),
+              ),
+            if (hasMedia) ...[
+              IconButton(
+                tooltip: l10n.sendInOriginalQuality,
+                isSelected: compressionSupported && !compress,
+                icon: const Icon(Icons.hd_outlined),
+                selectedIcon: const Icon(Icons.hd),
+                onPressed: compressionSupported
+                    ? () => setState(() => compress = !compress)
+                    : null,
+              ),
+              IconButton(
+                tooltip: l10n.spoiler,
+                isSelected: spoiler,
+                icon: const Icon(Icons.visibility_outlined),
+                selectedIcon: const Icon(Icons.visibility_off),
+                onPressed: () => setState(() => spoiler = !spoiler),
+              ),
+            ],
+            if (_files.length > 1)
+              IconButton(
+                tooltip: l10n.remove,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => _removeFile(_index),
+              ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                itemCount: _files.length,
+                onPageChanged: _selectPage,
+                itemBuilder: (context, i) => _FilePreview(
+                  file: _files[i],
+                  preview: _previews[i],
+                  blur: spoiler,
+                ),
               ),
             ),
-          ),
-          actions: <Widget>[
-            AdaptiveDialogAction(
-              onPressed: () =>
-                  Navigator.of(context, rootNavigator: false).pop(),
-              child: Text(L10n.of(context).cancel),
+            if (_files.length > 1)
+              SizedBox(
+                height: 72,
+                child: Center(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    itemCount: _files.length,
+                    itemBuilder: (context, i) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: GestureDetector(
+                        onTap: () => _pageController.animateToPage(
+                          i,
+                          duration: FluffyThemes.animationDuration,
+                          curve: FluffyThemes.animationCurve,
+                        ),
+                        child: AnimatedContainer(
+                          duration: FluffyThemes.animationDuration,
+                          width: 56,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: i == _index
+                                  ? theme.colorScheme.primary
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
+                          ),
+                          clipBehavior: Clip.hardEdge,
+                          child: _FileThumbnail(
+                            file: _files[i],
+                            preview: _previews[i],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            FutureBuilder<List<FitInfo>>(
+              future: _fitInfos,
+              builder: (context, fitSnapshot) {
+                final infos = fitSnapshot.data;
+                if (infos == null ||
+                    !infos.any((i) => i.kind != FitKind.other && i.supported)) {
+                  return const SizedBox.shrink();
+                }
+                final needing = infos.where((i) => i.needsFit && i.supported);
+                final original = infos.fold<double>(
+                  0,
+                  (p, i) => p + i.originalBytes,
+                );
+                final String detail;
+                if (needing.isEmpty) {
+                  detail = l10n.fitSizeWithinLimit(original.sizeString);
+                } else {
+                  final estimate = infos.fold<double>(
+                    0,
+                    (p, i) =>
+                        p +
+                        (i.needsFit && i.supported
+                            ? i.estimatedBytes ?? _fitTargetBytes
+                            : i.originalBytes),
+                  );
+                  detail = l10n.fitSizeEstimate(
+                    original.sizeString,
+                    estimate.sizeString,
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FilterChip(
+                      key: const ValueKey('send_fit_checkbox'),
+                      selected: _fit,
+                      onSelected: (v) => setState(() => _fit = v),
+                      label: Text(
+                        '${l10n.fitCompressTo(_fitTargetLabel)} · $detail',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-            AdaptiveDialogAction(
-              onPressed: () => _send(uniqueFileType),
-              child: Text(L10n.of(context).send),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Column(
+                  mainAxisSize: .min,
+                  children: [
+                    if (inReplyTo != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: Material(
+                          color: theme.colorScheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(
+                            AppConfig.borderRadius / 2,
+                          ),
+                          clipBehavior: Clip.hardEdge,
+                          child: Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: ReplyContent(inReplyTo),
+                            ),
+                          ),
+                        ),
+                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const ValueKey('send_file_caption'),
+                            controller: _captionController,
+                            onChanged: (text) => _captions[_index] = text,
+                            onSubmitted: (_) => _send(),
+                            textInputAction: TextInputAction.send,
+                            maxLength: 255,
+                            style: const TextStyle(color: Colors.white),
+                            decoration: InputDecoration(
+                              hintText: l10n.addACaption,
+                              counterText: '',
+                              filled: true,
+                              fillColor: theme.colorScheme.surfaceContainerHigh,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton.filled(
+                          key: const ValueKey('send_file_send_button'),
+                          tooltip: l10n.send,
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(48),
+                          ),
+                          icon: const Icon(Icons.send),
+                          onPressed: _send,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilePreview extends StatelessWidget {
+  final XFile file;
+  final Future<Uint8List?> preview;
+  final bool blur;
+
+  const _FilePreview({
+    required this.file,
+    required this.preview,
+    required this.blur,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final type = SendFileDialogState._typeOf(file);
+    return FutureBuilder<Uint8List?>(
+      future: preview,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator.adaptive());
+        }
+        final bytes = snapshot.data;
+        if (snapshot.hasError) {
+          Logs().w(
+            'Unable to preview file',
+            snapshot.error,
+            snapshot.stackTrace,
+          );
+        }
+        if (bytes == null) return _FileCard(file: file, type: type);
+        Widget image = Image.memory(
+          bytes,
+          fit: BoxFit.contain,
+          errorBuilder: (context, e, s) {
+            Logs().w('Unable to preview image', e, s);
+            return _FileCard(file: file, type: type);
+          },
+        );
+        if (blur) {
+          image = ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: image,
+          );
+        }
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: type == 'image'
+                  ? InteractiveViewer(maxScale: 8, child: Center(child: image))
+                  : Center(child: image),
+            ),
+            if (type == 'video')
+              const IgnorePointer(
+                child: CircleAvatar(
+                  radius: 32,
+                  backgroundColor: Colors.black54,
+                  child: Icon(Icons.play_arrow, color: Colors.white, size: 40),
+                ),
+              ),
           ],
         );
       },
@@ -625,54 +664,89 @@ class SendFileDialogState extends State<SendFileDialog> {
   }
 }
 
-class _SendFileDialogToggle extends StatelessWidget {
-  final String text;
-  final List<Widget>? children;
-  final ValueChanged<bool>? onChanged;
-  final bool value;
+class _FileCard extends StatelessWidget {
+  final XFile file;
+  final String? type;
 
-  const _SendFileDialogToggle({
-    required this.text,
-    required this.value,
-    required this.onChanged,
-    this.children,
-  });
+  const _FileCard({required this.file, required this.type});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-
-    return Row(
-      crossAxisAlignment: .center,
-      children: [
-        if ({TargetPlatform.iOS, TargetPlatform.macOS}.contains(theme.platform))
-          CupertinoSwitch(value: value, onChanged: onChanged)
-        else
-          Switch.adaptive(value: value, onChanged: onChanged),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: .start,
-            children: [
-              Row(
-                mainAxisSize: .min,
-                children: [
-                  Text(
-                    text,
-                    style: theme.textTheme.titleMedium,
-                    textAlign: TextAlign.left,
+    final ext = file.name.contains('.')
+        ? file.name.split('.').last.toUpperCase()
+        : null;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisSize: .min,
+          children: [
+            Icon(_fileIcon(type), size: 96, color: Colors.white70),
+            const SizedBox(height: 16),
+            Text(
+              file.name,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
+            ),
+            const SizedBox(height: 4),
+            FutureBuilder<int>(
+              future: file.length(),
+              builder: (context, snapshot) {
+                final size = snapshot.data?.toDouble().sizeString;
+                return Text(
+                  [?size, ?ext].join(' · '),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: Colors.white70,
                   ),
-                ],
-              ),
-              ...?children,
-            ],
-          ),
+                );
+              },
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
+
+class _FileThumbnail extends StatelessWidget {
+  final XFile file;
+  final Future<Uint8List?> preview;
+
+  const _FileThumbnail({required this.file, required this.preview});
+
+  @override
+  Widget build(BuildContext context) {
+    final type = SendFileDialogState._typeOf(file);
+    return FutureBuilder<Uint8List?>(
+      future: preview,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        final icon = Center(
+          child: Icon(_fileIcon(type), color: Colors.white70),
+        );
+        if (bytes == null) {
+          return ColoredBox(color: Colors.white10, child: icon);
+        }
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          cacheWidth: 112,
+          errorBuilder: (_, _, _) => icon,
+        );
+      },
+    );
+  }
+}
+
+IconData _fileIcon(String? type) => switch (type) {
+  'image' => Icons.image_outlined,
+  'video' => Icons.video_file_outlined,
+  'audio' => Icons.audio_file_outlined,
+  _ => Icons.description_outlined,
+};
 
 enum _EditMode { crop, draw }
 
