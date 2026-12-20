@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/utils/client_manager.dart';
+import 'package:fluffychat/utils/notifications/apns.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/secure_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -18,10 +19,8 @@ import 'package:matrix/matrix.dart';
 
 const _passwordStorageKey = 'database_password';
 
-const iosOptions = IOSOptions(
-  groupId: 'group.io.github.basilelt.hairychat',
-  accessibility: .first_unlock,
-);
+IOSOptions get iosOptions =>
+    IOSOptions(groupId: Apns.appGroup, accessibility: .first_unlock);
 
 Future<String?> getDatabaseCipher() async {
   String? password;

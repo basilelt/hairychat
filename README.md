@@ -16,7 +16,7 @@ Website: https://basilelt.github.io/hairychat
 
 ## Install
 
-Download from the [latest release](https://github.com/basilelt/hairychat/releases/latest): the universal `.apk` (Android), `-windows-x64-setup.exe` (Windows), `.AppImage` or tarball (Linux x64 and arm64), `-macos.zip` or `.dmg` (macOS, Apple Silicon). iOS is installed through SideStore.
+Download from the [latest release](https://github.com/basilelt/hairychat/releases/latest): the universal `.apk` (Android), `-windows-x64-setup.exe` (Windows), `.AppImage` or tarball (Linux x64 and arm64), `-macos.zip` or `.dmg` (macOS, Apple Silicon). iOS is installed through SideStore: add the source `https://raw.githubusercontent.com/basilelt/hairychat/sidestore/source.json` (free Apple ID, no push or share extension) or `https://raw.githubusercontent.com/basilelt/hairychat/sidestore/source-paid.json` (paid Apple ID, with push and the share extension; see [docs/hairychat-ci.md](docs/hairychat-ci.md#ios-and-sidestore)). SideStore caches sources: pull to refresh the Sources tab after a release.
 
 ### macOS (Homebrew)
 

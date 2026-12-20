@@ -39,6 +39,8 @@ class NotificationService: UNNotificationServiceExtension {
         {
             unread = counts.unread
         }
+        // Sygnal's event_id_only APNs payload
+        unread = unread ?? bestAttemptContent.userInfo["unread_count"] as? Int
         if let unread = unread {
             bestAttemptContent.badge = NSNumber(integerLiteral: unread)
         }
@@ -66,14 +68,13 @@ class NotificationService: UNNotificationServiceExtension {
             comment: "Default notification title"
         )
 
-        // Fetch the client_name:
+        // Fetch the client_name, from FluffyGate's devices or the pusher's default_payload (Sygnal):
+        let devices = (bestAttemptContent.userInfo["devices"] as? String).flatMap {
+            try? JSONDecoder().decode([NotificationDevice].self, from: Data($0.utf8))
+        }
         guard
-            let devicesJson = bestAttemptContent.userInfo["devices"] as? String,
-            let devices = try? JSONDecoder().decode(
-                [NotificationDevice].self,
-                from: devicesJson.data(using: .utf8)!
-            ),
-            let clientName = devices.first?.data.client_name
+            let clientName = devices?.first?.data.client_name
+                ?? bestAttemptContent.userInfo["client_name"] as? String
         else {
             bestAttemptContent.userInfo["error"] = "No client_name found in Push Notification!"
             contentHandler(bestAttemptContent)
@@ -84,7 +85,8 @@ class NotificationService: UNNotificationServiceExtension {
 
         // Same keys flutter_local_notifications sets, so Dart can find and cancel this notification.
         // The identifier is the apns-collapse-id FluffyGate sets to the Dart notification id.
-        bestAttemptContent.userInfo["NotificationId"] = Int(request.identifier)
+        // Without a numeric collapse id (Sygnal), the app removes it by payload instead.
+        bestAttemptContent.userInfo["NotificationId"] = Int(request.identifier) ?? 0
         bestAttemptContent.userInfo["payload"] = "\(clientName)|\(roomId)|\(eventId)"
         // flutter_local_notifications forwards taps and actions only with these keys. All false
         // because in foreground the Dart push helper shows the notification itself.
@@ -96,7 +98,7 @@ class NotificationService: UNNotificationServiceExtension {
 
         // Create database path:
         guard let containerPath = FileManager.default.containerURL(
-                forSecurityApplicationGroupIdentifier: "group.io.github.basilelt.hairychat"
+                forSecurityApplicationGroupIdentifier: appGroup
             ) else {
                 os_log("[FluffyChatPushHelper] Unable to get container path!")
                 contentHandler(bestAttemptContent)
@@ -319,13 +321,13 @@ class NotificationService: UNNotificationServiceExtension {
         return try SqlCipherDatabase.open(path: path, key: readSecureStorage(key: "database_password"))
     }
 
-    /// Same keychain item flutter_secure_storage uses with `groupId: group.io.github.basilelt.hairychat`.
+    /// Same keychain item flutter_secure_storage uses with `groupId: <app group>`.
     func secureStorageQuery(key: String) -> [String: Any] {
         return [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "flutter_secure_storage_service",
             kSecAttrAccount as String: key,
-            kSecAttrAccessGroup as String: "group.io.github.basilelt.hairychat",
+            kSecAttrAccessGroup as String: appGroup,
         ]
     }
 
@@ -591,6 +593,21 @@ struct NotificationDevice: Decodable {
 struct NotificationCounts: Decodable {
     let unread: Int?
 }
+
+let appGroup: String = {
+    let fallback = "group.io.github.basilelt.hairychat"
+    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+        let data = try? Data(contentsOf: url),
+        let start = data.range(of: Data("<?xml".utf8)),
+        let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex),
+        let plist = try? PropertyListSerialization.propertyList(
+            from: data.subdata(in: start.lowerBound..<end.upperBound), format: nil
+        ) as? [String: Any],
+        let groups = (plist["Entitlements"] as? [String: Any])?["com.apple.security.application-groups"] as? [String]
+    else { return fallback }
+    // Same rule as Apns.appGroup in Dart: a re-signer may rename the group.
+    return groups.first { $0.hasPrefix(fallback) } ?? fallback
+}()
 
 typealias MatrixClient = (homeserver: URL, accessToken: String, userId: String)
 
