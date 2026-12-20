@@ -1003,6 +1003,8 @@
     "hairyGifSetKey": "Set API key",
     "hairyGifKeyTitle": "KLIPY API key",
     "hairyGifKeySubtitle": "Enables GIF search in the emoji picker",
+    "hairyGifSendTitleTitle": "Send GIF title",
+    "hairyGifSendTitleSubtitle": "Add the GIF's description as a caption when sending from the GIF picker",
     "hairyGifNoResults": "No GIFs found",
     "hairyGifSendFailed": "Could not send the GIF: {error}",
     "@hairyGifSendFailed": {

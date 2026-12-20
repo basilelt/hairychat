@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/trust_user_key_dialog.dart';
 import 'package:fluffychat/utils/klipy/klipy_client.dart';
@@ -49,7 +50,7 @@ Future<void> sendKlipyGif(
   await room.sendEvent(
     {
       'msgtype': MessageTypes.Image,
-      'body': gif.title,
+      'body': AppSettings.sendGifTitle.value ? gif.title : filename,
       'filename': filename,
       'url': uri.toString(),
       'info': {
