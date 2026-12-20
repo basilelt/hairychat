@@ -162,8 +162,8 @@ void main() {
   });
 
   testWidgets('the server advertises transcription and translation', (_) async {
-    expect(sync.transcribesOnServer, isTrue);
-    expect(sync.translatesOnServer, isTrue);
+    expect(sync.transcriptionStatus, ServerStatus.online);
+    expect(sync.translationStatus, ServerStatus.online);
     expect(sync.server!.languages, containsAll(['en', 'fr']));
   });
 
@@ -204,15 +204,22 @@ void main() {
     expect(service.remoteClaimFor(key), isNull);
   });
 
-  testWidgets('the phone falls back when the server does not take a job', (
+  testWidgets('a message the server cannot handle shows its failure', (
     _,
   ) async {
     final key = '${phone.userID}|\$doesnotexist';
-    final took = await service.offload(
+    final sent = await service.sendToServer(
       key,
       TranscriptionTarget(roomId: dm.id, eventId: r'$doesnotexist'),
     );
-    expect(took, isFalse);
+    expect(sent, isTrue);
+    expect(service.isWaitingForServer(key), isTrue);
+    await _until(
+      'the failure reaches the phone',
+      () => service.remoteFailureFor(key) != null,
+    );
+    expect(service.remoteFailureFor(key)!.reason, 'not_found');
+    expect(service.isWaitingForServer(key), isFalse);
   });
 
   testWidgets('text and edited messages are translated by the server', (
@@ -229,7 +236,7 @@ void main() {
       () => phone.getRoomById(RoomId(dm.id))?.lastEvent?.eventId == textId,
     );
     final original = (await phoneRoom.getEventById(EventId(textId!)))!;
-    expect(translator.availableFor(original), isTrue);
+    expect(translator.statusFor(original), ServerStatus.online);
     final result = await translator.translate(original, _plain(original), 'en');
     expect(result.outcome, TranslationOutcome.translated);
     expect(result.source, 'fr');
@@ -243,11 +250,11 @@ void main() {
       'the phone decrypts the edit',
       () => phone.getRoomById(RoomId(dm.id))?.lastEvent?.eventId == editId,
     );
-    final timeline = await phoneRoom.getTimeline();
-    final display = (await phoneRoom.getEventById(
-      EventId(textId),
-    ))!.getDisplayEvent(timeline);
-    timeline.cancelSubscriptions();
+    final edit = (await phoneRoom.getEventById(EventId(editId!)))!;
+    final display = Event.fromJson({
+      ...edit.toJson(),
+      'content': edit.content['m.new_content'],
+    }, phoneRoom);
     expect(display.eventId, editId);
     final edited = await translator.translate(display, _plain(display), 'en');
     expect(edited.html!.toLowerCase(), contains('lunch'));

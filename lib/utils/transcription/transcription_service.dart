@@ -75,6 +75,26 @@ class RemoteTranscriptionClaim {
   final String deviceName;
 }
 
+/// Whether the account has a HairyChat server device, and whether it is
+/// alive.
+enum ServerStatus { none, online, offline }
+
+/// The HairyChat server gave up on a message, or did not answer.
+@immutable
+class RemoteTranscriptionFailure {
+  const RemoteTranscriptionFailure({
+    required this.key,
+    required this.reason,
+    required this.deviceName,
+  });
+  final String key;
+
+  /// `failed`, `too_long`, `unreadable_audio`, `not_found`, `stopped` (its
+  /// claim ran out without a result) or `no_response`.
+  final String reason;
+  final String deviceName;
+}
+
 /// Shares transcripts with the user's other devices and keeps two devices
 /// from transcribing the same message. Every method must swallow its errors:
 /// transcription keeps working locally when sync is unavailable.
@@ -82,16 +102,15 @@ abstract class TranscriptionCoordinator implements Listenable {
   /// Returns false when another device is already transcribing [key].
   Future<bool> claim(String key, TranscriptionTarget? target);
 
-  /// Whether the account of [key] has a HairyChat server that transcribes.
-  bool hasServer(String key);
+  ServerStatus serverStatus(String key);
 
-  /// Asks the HairyChat server to transcribe [key]. Returns true when the
-  /// server or another device took it in time. [automatic] jobs wait longer.
-  Future<bool> offload(
-    String key,
-    TranscriptionTarget? target, {
-    required bool automatic,
-  });
+  /// Asks the HairyChat server to transcribe [key]. Returns false when the
+  /// request could not be sent. The outcome arrives as a remote claim, then
+  /// a transcript or a [RemoteTranscriptionFailure].
+  Future<bool> requestServer(String key, TranscriptionTarget? target);
+  bool isWaitingForServer(String key);
+  RemoteTranscriptionFailure? remoteFailureFor(String key);
+  void clearRemoteFailure(String key);
   Future<void> release(String key);
 
   /// Returns the id of the synced event, if it was published.
@@ -139,7 +158,6 @@ class TranscriptionService extends ChangeNotifier {
   final Map<String, _Job> _jobs = {};
   final Map<String, TranscriptionJobState> _states = {};
   final Map<String, TranscriptionFailure> _failures = {};
-  final Set<String> _offloading = {};
   final Map<String, Transcript> _memo = {};
   final Map<String, TranscriptionModel> _downloadingFor = {};
   final Map<String, TranscriptionTarget> _downloadTargets = {};
@@ -218,6 +236,7 @@ class TranscriptionService extends ChangeNotifier {
       return false;
     }
     _failures.remove(key);
+    _coordinator?.clearRemoteFailure(key);
     final job = _Job(key, loadAudio, config, target);
     _jobs[key] = job;
     _queue.add(job);
@@ -282,31 +301,30 @@ class TranscriptionService extends ChangeNotifier {
     );
   }
 
-  bool hasServer(String key) => _coordinator?.hasServer(key) ?? false;
+  ServerStatus serverStatus(String key) =>
+      _coordinator?.serverStatus(key) ?? ServerStatus.none;
 
-  /// Hands [key] to the account's HairyChat server. Returns true when it was
-  /// taken, by the server or another device.
-  Future<bool> offload(
-    String key,
-    TranscriptionTarget? target, {
-    bool automatic = false,
-  }) async {
+  bool isWaitingForServer(String key) =>
+      _coordinator?.isWaitingForServer(key) ?? false;
+
+  RemoteTranscriptionFailure? remoteFailureFor(String key) =>
+      _coordinator?.remoteFailureFor(key);
+
+  /// Sends [key] to the account's HairyChat server when it is online.
+  /// Returns true when the server is handling it.
+  Future<bool> sendToServer(String key, TranscriptionTarget? target) async {
     final coordinator = _coordinator;
-    if (coordinator == null || !coordinator.hasServer(key)) return false;
-    if (_jobs.containsKey(key) || !_offloading.add(key)) return true;
-    _states[key] = const TranscriptionJobState(TranscriptionPhase.queued);
-    notifyListeners();
-    try {
-      return await coordinator.offload(key, target, automatic: automatic);
-    } finally {
-      _offloading.remove(key);
-      _states.remove(key);
-      notifyListeners();
+    if (coordinator == null ||
+        coordinator.serverStatus(key) != ServerStatus.online) {
+      return false;
     }
+    if (_jobs.containsKey(key) || await load(key) != null) return true;
+    _failures.remove(key);
+    return coordinator.requestServer(key, target);
   }
 
-  /// Same as [enqueue] but only when the device is not low on battery, and
-  /// after leaving the HairyChat server time to take it.
+  /// Same as [enqueue] but only when the device is not low on battery. While
+  /// the HairyChat server is online, the message goes to the server instead.
   Future<bool> enqueueAutomatically({
     required String key,
     required Future<Uint8List> Function() loadAudio,
@@ -315,8 +333,8 @@ class TranscriptionService extends ChangeNotifier {
   }) async {
     if (await load(key) != null) return false;
     if (remoteClaimFor(key) != null) return false;
-    if (await offload(key, target, automatic: true)) return false;
-    if (await load(key) != null) return false;
+    if (remoteFailureFor(key) != null || isWaitingForServer(key)) return false;
+    if (await sendToServer(key, target)) return false;
     if (await conditions.isBatteryConstrained()) return false;
     return enqueue(
       key: key,

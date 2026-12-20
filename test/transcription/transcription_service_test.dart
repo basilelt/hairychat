@@ -95,22 +95,27 @@ class FakeCoordinator extends ChangeNotifier
   final published = <String>[];
   final retracted = <(String, String?, bool)>[];
   final Map<String, RemoteTranscriptionClaim> remote = {};
-  bool server = false;
-  bool serverTakes = true;
-  final offloaded = <(String, bool)>[];
+  ServerStatus status = ServerStatus.none;
+  final requested = <String>[];
+  final Map<String, RemoteTranscriptionFailure> failures = {};
 
   @override
-  bool hasServer(String key) => server;
+  ServerStatus serverStatus(String key) => status;
 
   @override
-  Future<bool> offload(
-    String key,
-    TranscriptionTarget? target, {
-    required bool automatic,
-  }) async {
-    offloaded.add((key, automatic));
-    return serverTakes;
+  Future<bool> requestServer(String key, TranscriptionTarget? target) async {
+    requested.add(key);
+    return true;
   }
+
+  @override
+  bool isWaitingForServer(String key) => requested.contains(key);
+
+  @override
+  RemoteTranscriptionFailure? remoteFailureFor(String key) => failures[key];
+
+  @override
+  void clearRemoteFailure(String key) => failures.remove(key);
 
   @override
   Future<bool> claim(String key, TranscriptionTarget? target) async {
@@ -470,23 +475,21 @@ void main() {
       expect(service.remoteClaimFor('a')?.deviceName, 'Laptop');
     });
 
-    test('automatic jobs are left to the server when it takes them', () async {
-      coordinator.server = true;
+    test('automatic jobs go to the server while it is online', () async {
+      coordinator.status = ServerStatus.online;
       final queued = await service.enqueueAutomatically(
         key: 'a',
         loadAudio: () => audio('A'),
         config: config,
       );
       expect(queued, isFalse);
-      expect(coordinator.offloaded, [('a', true)]);
+      expect(coordinator.requested, ['a']);
       expect(engine.started, isEmpty);
-      expect(service.stateFor('a'), isNull);
+      expect(service.isWaitingForServer('a'), isTrue);
     });
 
-    test('automatic jobs run locally when the server stays silent', () async {
-      coordinator
-        ..server = true
-        ..serverTakes = false;
+    test('automatic jobs run here while the server is offline', () async {
+      coordinator.status = ServerStatus.offline;
       final queued = await service.enqueueAutomatically(
         key: 'a',
         loadAudio: () => audio('A'),
@@ -494,12 +497,49 @@ void main() {
       );
       await settle();
       expect(queued, isTrue);
+      expect(coordinator.requested, isEmpty);
       expect(engine.started, hasLength(1));
     });
 
-    test('nothing is offloaded without a server', () async {
-      expect(await service.offload('a', null), isFalse);
-      expect(coordinator.offloaded, isEmpty);
+    test('a server failure is never retried here on its own', () async {
+      coordinator
+        ..status = ServerStatus.online
+        ..failures['a'] = const RemoteTranscriptionFailure(
+          key: 'a',
+          reason: 'failed',
+          deviceName: 'HairyChat server',
+        );
+      final queued = await service.enqueueAutomatically(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      expect(queued, isFalse);
+      expect(engine.started, isEmpty);
+      expect(coordinator.requested, isEmpty);
+    });
+
+    test('choosing this device clears the server failure', () async {
+      coordinator.failures['a'] = const RemoteTranscriptionFailure(
+        key: 'a',
+        reason: 'failed',
+        deviceName: 'HairyChat server',
+      );
+      await service.enqueue(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      await settle();
+      expect(service.remoteFailureFor('a'), isNull);
+      expect(engine.started, hasLength(1));
+    });
+
+    test('nothing goes to a server that is offline or missing', () async {
+      expect(await service.sendToServer('a', null), isFalse);
+      coordinator.status = ServerStatus.offline;
+      expect(await service.sendToServer('a', null), isFalse);
+      expect(coordinator.requested, isEmpty);
     });
 
     test('delete retracts the synced copy', () async {

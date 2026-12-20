@@ -55,6 +55,12 @@ voice message or text message. A device id (`device_id`) is always the sending d
   the transcript event it knows.
 - When the voice message itself is redacted, each device deletes its copy and redacts the
   transcript event; no tombstone is sent.
+- Failure: `{"room_id", "event_id", "device_id", "error": "failed" | "too_long" |
+  "unreadable_audio" | "not_found", "attempts": 3, "created_at"}`, with no `text`. It is sent by
+  a device that gave up (the server after its retries) and clears that device's claim. It is not
+  a transcript: clients do not store it, it never replaces a transcript, and a new request after
+  it is honoured. Clients show it on the message with a way to try again or transcribe on the
+  device.
 
 ### `chat.hairy.transcript.request`
 
@@ -62,9 +68,12 @@ voice message or text message. A device id (`device_id`) is always the sending d
 {"room_id": "!src", "event_id": "$voice", "device_id": "ABCD"}
 ```
 
-Asks the server device to transcribe a message now (a user tapped "Transcribe"). The server
-answers with a claim, then a transcript. A client that sees no claim within 10 s transcribes
-on device.
+Asks the server device to transcribe a message (a user tapped "Transcribe", or automatic
+transcription is on). Clients only send it while the server is online (see below). The server
+answers with a claim right away, even when the job has to wait in its queue, then with a
+transcript or a failure. A client that sees no claim within 30 s, or sees the server's claim
+expire without a result, tells the user the server did not respond; it never switches to
+on-device transcription by itself.
 
 ## Translations
 
@@ -93,7 +102,10 @@ is `not_found`. HairyChat sends `event_id` only.
 - `text` translates the message `body`; `html` translates `formatted_body` and is only present
   when the message has one. Markup is kept, only text nodes are translated.
 - On failure: `{"room_id", "event_id", "target", "device_id", "request_id",
-  "error": "unsupported_language" | "failed" | "not_found", "created_at"}`.
+  "error": "unsupported_language" | "failed" | "not_found", "attempts": 3, "created_at"}`.
+  `failed` is only sent after the retries.
+- Clients wait up to 60 s for the result while the server is online, then tell the user the
+  server did not respond, with a way to try again or translate on the device.
 - `edit_event_id` is echoed from the request (absent when it was absent).
 - When `source` equals `target`, `text` and `html` are the original content; clients show the
   message as not needing translation.
@@ -106,12 +118,20 @@ Global account data `chat.hairy.server`:
 
 ```json
 {"device_id": "HAIRYSERVER", "transcribe": true, "translate": true,
- "languages": ["en", "fr", "…"], "model": "large-v3-turbo", "updated_at": 1766000000000}
+ "languages": ["en", "fr", "…"], "model": "large-v3-turbo", "updated_at": 1766000000000,
+ "alive_at": 1766000060000}
 ```
 
-- Written by the server device on start. Clients trust it only while `device_id` is in the
-  account's device list.
-- With a server advertised for transcription, clients with automatic transcription on wait up
-  to 20 s for the server's claim or transcript before claiming a message themselves.
+- Written by the server device on start, and again every 60 s with a fresh `alive_at`
+  (milliseconds). Clients trust it only while `device_id` is in the account's device list.
+- The server is **online** while `alive_at` is less than 3 minutes old. While it is online,
+  clients send it every transcription and translation and wait for it. While it is offline, they
+  say so and work on the device as if there were no server.
 - The server transcribes every new voice message in the account's joined rooms (up to 30 min
-  of audio), claims with a `ttl_ms` of at least 2 min and renews every `ttl_ms / 2`.
+  of audio), claims with a `ttl_ms` of at least 2 min and renews every `ttl_ms / 2` while the job
+  is queued, running or being retried.
+- Retries: temporary errors (Whisper or the translation API unreachable or timing out, media
+  download errors) are retried, 3 attempts in all, after 5 s and 20 s for transcriptions and
+  after 1 s and 4 s for translations. Permanent errors (audio that cannot be decoded, longer
+  than 30 min, message not found) are reported at once. After the last attempt the server sends
+  the failure form of the result.

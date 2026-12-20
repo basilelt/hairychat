@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/translation/translation_prefs.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
+import 'package:fluffychat/utils/transcription/transcription_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hairy_translate/hairy_translate.dart';
 import 'package:http/http.dart' as http;
@@ -15,12 +16,21 @@ import 'package:path_provider/path_provider.dart';
 enum TranslationPhase { idle, loading, shown, original, skipped, failed }
 
 class EventTranslation {
-  const EventTranslation(this.phase, {this.result, this.outcome, this.error});
+  const EventTranslation(
+    this.phase, {
+    this.result,
+    this.outcome,
+    this.error,
+    this.viaServer = false,
+  });
 
   final TranslationPhase phase;
   final TranslationResult? result;
   final TranslationOutcome? outcome;
   final Object? error;
+
+  /// Translated, or attempted, by the account's HairyChat server.
+  final bool viaServer;
 
   static const idle = EventTranslation(TranslationPhase.idle);
 }
@@ -35,10 +45,17 @@ class TranslationSource {
   final bool isHtml;
 }
 
+/// The HairyChat server could not translate a message. [reason] is `failed`
+/// (after its retries), `not_found` or `no_response`.
+class RemoteTranslationFailure implements Exception {
+  const RemoteTranslationFailure(this.reason);
+  final String reason;
+}
+
 /// Translates on a device of the user's own account, such as their HairyChat
 /// server, instead of on this device.
 abstract class RemoteTranslator implements Listenable {
-  bool availableFor(Event event);
+  ServerStatus statusFor(Event event);
   Future<TranslationResult> translate(
     Event event,
     TranslationSource source,
@@ -62,15 +79,14 @@ class TranslationManager extends ChangeNotifier {
 
   RemoteTranslator? remote;
 
-  static const remoteRetryAfter = Duration(minutes: 5);
-  DateTime? _remoteDownUntil;
+  ServerStatus remoteStatus(Event event) =>
+      AppSettings.translationOnServer.value
+      ? remote?.statusFor(event) ?? ServerStatus.none
+      : ServerStatus.none;
 
-  /// After the server fails to answer, messages are translated on this
-  /// device until [remoteRetryAfter] has passed.
-  bool usesRemote(Event event) =>
-      AppSettings.translationOnServer.value &&
-      !(_remoteDownUntil?.isAfter(DateTime.now()) ?? false) &&
-      (remote?.availableFor(event) ?? false);
+  /// While the HairyChat server is online it translates; while it is offline
+  /// this device does.
+  bool usesRemote(Event event) => remoteStatus(event) == ServerStatus.online;
 
   final TranslationPrefs prefs;
   final http.Client? _http;
@@ -172,10 +188,12 @@ class TranslationManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// [onDevice] skips the HairyChat server, when the user chose to.
   Future<void> translate(
     Event event, {
     required String target,
     bool manual = true,
+    bool onDevice = false,
   }) async {
     final key = _key(event);
     final state = stateOf(event);
@@ -191,22 +209,34 @@ class TranslationManager extends ChangeNotifier {
     final source = sourceOf(event);
     state.value = const EventTranslation(TranslationPhase.loading);
     final remote = this.remote;
-    if (remote != null && usesRemote(event)) {
+    if (!onDevice && remote != null && usesRemote(event)) {
       try {
         final result = await remote.translate(event, source, target);
         if (result.outcome != TranslationOutcome.unsupportedLanguage) {
           state.value = result.translated
-              ? EventTranslation(TranslationPhase.shown, result: result)
+              ? EventTranslation(
+                  TranslationPhase.shown,
+                  result: result,
+                  viaServer: true,
+                )
               : EventTranslation(
                   manual ? TranslationPhase.failed : TranslationPhase.skipped,
                   result: result,
                   outcome: result.outcome,
+                  viaServer: true,
                 );
           return;
         }
       } catch (e) {
-        Logs().w('Server translation failed, translating on this device', e);
-        _remoteDownUntil = DateTime.now().add(remoteRetryAfter);
+        Logs().w('Server translation failed', e);
+        state.value = EventTranslation(
+          TranslationPhase.failed,
+          error: e is RemoteTranslationFailure
+              ? e
+              : const RemoteTranslationFailure('failed'),
+          viaServer: true,
+        );
+        return;
       }
     }
     try {

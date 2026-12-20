@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/settings_transcription/hairy_server_tile.dart';
 import 'package:fluffychat/utils/size_string.dart';
 import 'package:fluffychat/utils/transcription/model_manager.dart';
 import 'package:fluffychat/utils/transcription/transcription_model.dart';
@@ -175,15 +176,14 @@ class _SettingsTranscriptionState extends State<SettingsTranscription> {
                           if (mounted) setState(() {});
                         },
                       ),
-                      if (TranscriptionProvider.syncHub.transcribingServer
-                          case final server?)
-                        ListTile(
-                          leading: const Icon(Icons.dns_outlined),
-                          subtitle: Text(
-                            l10n.transcriptionServerActive(
-                              TranscriptionProvider.syncHub.deviceName(server),
-                            ),
+                      if (TranscriptionProvider.syncHub.transcriptionSync
+                          case final sync?)
+                        HairyServerTile(
+                          description: l10n.transcriptionServerActive(
+                            sync.serverName ?? '',
                           ),
+                          status: sync.transcriptionStatus,
+                          aliveAt: sync.serverAliveAt,
                         ),
                     ],
                   ),

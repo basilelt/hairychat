@@ -31,6 +31,7 @@ Future<void> translateEventFromMenu(
   BuildContext context,
   Event event, {
   TranslationManager? manager,
+  bool onDevice = false,
 }) async {
   final m = manager ?? TranslationManager.instance;
   final l10n = L10n.of(context);
@@ -44,10 +45,14 @@ Future<void> translateEventFromMenu(
     m.showOriginal(event);
     return;
   }
-  await m.translate(event, target: target);
+  await m.translate(event, target: target, onDevice: onDevice);
   if (!context.mounted) return;
   final state = notifier.value;
   if (state.phase == TranslationPhase.shown) return;
+  if (state.phase == TranslationPhase.failed &&
+      state.error is RemoteTranslationFailure) {
+    return;
+  }
   final outcome = state.outcome;
   m.reset(event);
   switch (outcome) {
@@ -64,7 +69,12 @@ Future<void> translateEventFromMenu(
         manager: m,
       );
       if (done && context.mounted) {
-        await translateEventFromMenu(context, event, manager: m);
+        await translateEventFromMenu(
+          context,
+          event,
+          manager: m,
+          onDevice: onDevice,
+        );
       }
     case TranslationOutcome.unsupportedLanguage:
       _snack(context, l10n.translationUnsupported);

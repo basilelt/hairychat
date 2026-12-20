@@ -1,5 +1,7 @@
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/translation/translation_actions.dart';
 import 'package:fluffychat/translation/translation_manager.dart';
+import 'package:fluffychat/utils/transcription/transcription_service.dart';
 import 'package:hairy_translate/hairy_translate.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -114,10 +116,15 @@ class _TranslatableContentState extends State<TranslatableContent> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              l10n.translatedOnDevice(
-                languageName(r.source ?? ''),
-                languageName(r.target ?? ''),
-              ),
+              state.viaServer
+                  ? l10n.translatedByServer(
+                      languageName(r.source ?? ''),
+                      languageName(r.target ?? ''),
+                    )
+                  : l10n.translatedOnDevice(
+                      languageName(r.source ?? ''),
+                      languageName(r.target ?? ''),
+                    ),
               style: style,
             ),
             const SizedBox(width: 8),
@@ -134,6 +141,33 @@ class _TranslatableContentState extends State<TranslatableContent> {
           style: style,
           onTap: _translateAgain,
         );
+      case TranslationPhase.failed
+          when state.viaServer && state.error is RemoteTranslationFailure:
+        final reason = (state.error as RemoteTranslationFailure).reason;
+        final online =
+            _manager.remoteStatus(widget.event) == ServerStatus.online;
+        return Wrap(
+          key: const Key('translation_server_failure'),
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(
+              switch (reason) {
+                'not_found' => l10n.hairyServerNoAccess,
+                'no_response' => l10n.hairyServerNoResponse,
+                _ => l10n.translationServerFailed,
+              },
+              style: style.copyWith(color: Theme.of(context).colorScheme.error),
+            ),
+            if (online)
+              _LabelLink(l10n.tryAgain, style: style, onTap: _translateAgain),
+            _LabelLink(
+              l10n.translateOnThisDevice,
+              style: style,
+              onTap: () => _translateAgain(onDevice: true),
+            ),
+          ],
+        );
       case TranslationPhase.idle:
       case TranslationPhase.skipped:
       case TranslationPhase.failed:
@@ -141,8 +175,19 @@ class _TranslatableContentState extends State<TranslatableContent> {
     }
   }
 
-  void _translateAgain() {
+  void _translateAgain({bool onDevice = false}) {
     final locale = Localizations.localeOf(context);
+    if (onDevice) {
+      _manager.reset(widget.event);
+      translateEventFromMenu(
+        context,
+        widget.event,
+        manager: _manager,
+        onDevice: true,
+      );
+      return;
+    }
+    _manager.reset(widget.event);
     _manager.translate(
       widget.event,
       target: _manager.targetFor(

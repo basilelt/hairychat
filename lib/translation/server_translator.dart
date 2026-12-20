@@ -1,5 +1,6 @@
 import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/utils/transcription/transcript_sync.dart';
+import 'package:fluffychat/utils/transcription/transcription_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hairy_translate/hairy_translate.dart';
 import 'package:matrix/matrix.dart';
@@ -22,8 +23,8 @@ class ServerTranslator extends ChangeNotifier implements RemoteTranslator {
       hub.forUser(event.room.client.userID);
 
   @override
-  bool availableFor(Event event) =>
-      _syncFor(event)?.translatesOnServer ?? false;
+  ServerStatus statusFor(Event event) =>
+      _syncFor(event)?.translationStatus ?? ServerStatus.none;
 
   @override
   Future<TranslationResult> translate(
@@ -32,7 +33,7 @@ class ServerTranslator extends ChangeNotifier implements RemoteTranslator {
     String target,
   ) async {
     final sync = _syncFor(event);
-    if (sync == null) throw const ServerTranslationException('unavailable');
+    if (sync == null) throw const RemoteTranslationFailure('no_response');
     final ServerTranslation result;
     try {
       result = await sync.translate(
@@ -41,11 +42,17 @@ class ServerTranslator extends ChangeNotifier implements RemoteTranslator {
         target: target,
       );
     } on ServerTranslationException catch (e) {
-      if (e.code != 'unsupported_language') rethrow;
-      return TranslationResult(
-        TranslationOutcome.unsupportedLanguage,
-        target: target,
-      );
+      if (e.code == 'unsupported_language') {
+        return TranslationResult(
+          TranslationOutcome.unsupportedLanguage,
+          target: target,
+        );
+      }
+      throw RemoteTranslationFailure(switch (e.code) {
+        'not_found' => 'not_found',
+        'timeout' || 'unavailable' => 'no_response',
+        _ => 'failed',
+      });
     }
     if (result.source != null && result.source == result.target) {
       return TranslationResult(

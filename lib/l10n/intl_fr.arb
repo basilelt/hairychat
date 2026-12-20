@@ -2965,8 +2965,25 @@
         }
     },
     "spoiler": "Masqué",
-    "transcriptionServerActive": "Votre serveur HairyChat ({device}) transcrit les messages vocaux. Cet appareil ne le fait que si le serveur ne répond pas.",
+    "transcriptionServerActive": "Votre serveur HairyChat ({device}) transcrit les messages vocaux pour tous vos appareils.",
     "@transcriptionServerActive": {"type": "String", "placeholders": {"device": {"type": "String"}}},
     "translationOnServer": "Traduire sur mon serveur HairyChat",
-    "translationOnServerDescription": "Aucun modèle à télécharger sur cet appareil. Le serveur est l'un de vos propres appareils : il lit le message lui-même via votre synchronisation chiffrée de bout en bout."
+    "translationOnServerDescription": "Aucun modèle à télécharger sur cet appareil. Le serveur est l'un de vos propres appareils : il lit le message lui-même via votre synchronisation chiffrée de bout en bout. Quand il est hors ligne, cet appareil traduit.",
+    "transcriptionSentToServer": "Envoyé à votre serveur HairyChat…",
+    "transcriptionServerFailed": "Votre serveur HairyChat n'a pas pu transcrire ce message, même après plusieurs essais.",
+    "transcriptionServerTooLong": "Ce message vocal est trop long pour votre serveur HairyChat (plus de 30 minutes).",
+    "transcriptionServerUnreadable": "Votre serveur HairyChat n'a pas pu lire cet audio.",
+    "hairyServerNoAccess": "Votre serveur HairyChat n'a pas accès à ce message.",
+    "hairyServerStopped": "Votre serveur HairyChat s'est arrêté pendant le traitement.",
+    "hairyServerNoResponse": "Votre serveur HairyChat n'a pas répondu.",
+    "transcribeOnThisDevice": "Transcrire sur cet appareil",
+    "transcriptionServerOffline": "Votre serveur HairyChat est hors ligne. Transcription sur cet appareil.",
+    "translatedByServer": "traduit par votre serveur · {source} → {target}",
+    "@translatedByServer": {"type": "String", "placeholders": {"source": {"type": "String"}, "target": {"type": "String"}}},
+    "translationServerFailed": "Votre serveur HairyChat n'a pas pu traduire ceci, même après plusieurs essais.",
+    "translateOnThisDevice": "Traduire sur cet appareil",
+    "hairyServerOnline": "En ligne",
+    "hairyServerOffline": "Hors ligne depuis {time}. Cet appareil se débrouille seul en attendant.",
+    "@hairyServerOffline": {"type": "String", "placeholders": {"time": {"type": "String"}}},
+    "hairyServerNeverSeen": "Hors ligne. Cet appareil se débrouille seul en attendant."
 }

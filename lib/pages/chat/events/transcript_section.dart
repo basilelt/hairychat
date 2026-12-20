@@ -40,10 +40,13 @@ extension TranscribableEvent on Event {
   );
 }
 
+/// Transcribes [event] on the HairyChat server while it is online, on this
+/// device otherwise or when [onDevice] is set.
 Future<void> startTranscription(
   BuildContext context,
   Event event, {
   bool again = false,
+  bool onDevice = false,
 }) async {
   final l10n = L10n.of(context);
   final service = await TranscriptionProvider.ensure();
@@ -56,7 +59,20 @@ Future<void> startTranscription(
     return;
   }
   final key = TranscriptionProvider.keyFor(event);
-  if (!again && await service.offload(key, event.transcriptionTarget)) return;
+  if (!again && !onDevice) {
+    switch (service.serverStatus(key)) {
+      case ServerStatus.online:
+        if (await service.sendToServer(key, event.transcriptionTarget)) return;
+      case ServerStatus.offline:
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.transcriptionServerOffline)),
+          );
+        }
+      case ServerStatus.none:
+        break;
+    }
+  }
   final config = TranscriptionProvider.config;
   if (!context.mounted) return;
   if (!service.models.isReady(config.model)) {
@@ -126,7 +142,10 @@ class _TranscriptSectionState extends State<TranscriptSection> {
     final duration = event.audioDuration;
     if (duration != null && duration > _autoMaxDuration) return;
     final config = TranscriptionProvider.config;
-    if (!service.models.isReady(config.model)) return;
+    if (!service.models.isReady(config.model) &&
+        service.serverStatus(_key) != ServerStatus.online) {
+      return;
+    }
     service.enqueueAutomatically(
       key: _key,
       loadAudio: () async => (await event.downloadAndDecryptAttachment()).bytes,
@@ -149,13 +168,21 @@ class _TranscriptSectionState extends State<TranscriptSection> {
         final transcript = service.transcriptFor(key);
         final failure = service.failureFor(key);
         final remote = service.remoteClaimFor(key);
+        final remoteFailure = service.remoteFailureFor(key);
         final Widget child;
         if (state != null) {
           child = _progress(context, service, state);
         } else if (transcript != null) {
           child = _transcript(context, service, transcript);
         } else if (remote != null) {
-          child = _remote(context, remote);
+          child = _remote(
+            context,
+            L10n.of(context).transcribingOnDevice(remote.deviceName),
+          );
+        } else if (service.isWaitingForServer(key)) {
+          child = _remote(context, L10n.of(context).transcriptionSentToServer);
+        } else if (remoteFailure != null) {
+          child = _serverFailure(context, service, remoteFailure);
         } else {
           child = _action(context, failure);
         }
@@ -275,7 +302,83 @@ class _TranscriptSectionState extends State<TranscriptSection> {
     );
   }
 
-  Widget _remote(BuildContext context, RemoteTranscriptionClaim claim) {
+  Widget _serverFailure(
+    BuildContext context,
+    TranscriptionService service,
+    RemoteTranscriptionFailure failure,
+  ) {
+    final l10n = L10n.of(context);
+    final theme = Theme.of(context);
+    final message = switch (failure.reason) {
+      'too_long' => l10n.transcriptionServerTooLong,
+      'unreadable_audio' => l10n.transcriptionServerUnreadable,
+      'not_found' => l10n.hairyServerNoAccess,
+      'stopped' => l10n.hairyServerStopped,
+      'no_response' => l10n.hairyServerNoResponse,
+      _ => l10n.transcriptionServerFailed,
+    };
+    final canRetry =
+        failure.reason != 'too_long' &&
+        service.serverStatus(_key) == ServerStatus.online;
+    return Column(
+      key: const Key('transcript_server_failure'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Text(
+            message,
+            style: TextStyle(
+              color: theme.colorScheme.error,
+              fontSize: widget.fontSize * 0.8,
+            ),
+          ),
+        ),
+        Wrap(
+          spacing: 4,
+          children: [
+            if (canRetry)
+              _link(
+                Icons.refresh,
+                l10n.tryAgain,
+                () => startTranscription(context, widget.event),
+              ),
+            _link(
+              Icons.smartphone_outlined,
+              l10n.transcribeOnThisDevice,
+              () => startTranscription(context, widget.event, onDevice: true),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _link(IconData icon, String label, VoidCallback onTap) => InkWell(
+    borderRadius: BorderRadius.circular(16),
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: widget.color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: widget.color,
+              fontSize: widget.fontSize * 0.85,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _remote(BuildContext context, String label) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,7 +386,7 @@ class _TranscriptSectionState extends State<TranscriptSection> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Text(
-            L10n.of(context).transcribingOnDevice(claim.deviceName),
+            label,
             key: const Key('transcript_remote'),
             style: TextStyle(
               color: widget.color,

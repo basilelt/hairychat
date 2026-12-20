@@ -32,12 +32,19 @@ class HairyServer {
     required this.transcribe,
     required this.translate,
     required this.languages,
+    this.aliveAt,
   });
+
+  static const aliveWindow = Duration(minutes: 3);
 
   final String deviceId;
   final bool transcribe;
   final bool translate;
   final List<String> languages;
+  final DateTime? aliveAt;
+
+  bool get online =>
+      aliveAt != null && DateTime.now().difference(aliveAt!) < aliveWindow;
 }
 
 class ServerTranslation {
@@ -85,9 +92,8 @@ class TranscriptSync extends ChangeNotifier {
   static const serverType = 'chat.hairy.server';
   static const translationRequestType = 'chat.hairy.translation.request';
   static const translationType = 'chat.hairy.translation';
-  static const _manualOffload = Duration(seconds: 10);
-  static const _automaticOffload = Duration(seconds: 20);
-  static const _translationTimeout = Duration(seconds: 10);
+  static const _claimWait = Duration(seconds: 30);
+  static const _translationTimeout = Duration(seconds: 60);
   static const _echoTimeout = Duration(seconds: 10);
   static const _minClaim = Duration(minutes: 2);
 
@@ -95,10 +101,12 @@ class TranscriptSync extends ChangeNotifier {
   StreamSubscription<Event>? _sub;
   StreamSubscription<SyncUpdate>? _pointerSub;
   Timer? _expiryTimer;
+  Timer? _aliveTimer;
   bool _stopped = false;
   final Map<String, List<_Claim>> _claims = {};
   final Map<String, Completer<void>> _echoes = {};
-  final Map<String, Completer<bool>> _offloads = {};
+  final Map<String, Timer> _pending = {};
+  final Map<String, RemoteTranscriptionFailure> _failures = {};
   final Map<String, ServerTranslation> _translations = {};
   final Map<String, Completer<ServerTranslation>> _translationWaits = {};
   final _random = Random.secure();
@@ -122,8 +130,9 @@ class TranscriptSync extends ChangeNotifier {
       _pointerSub = client.onSync.stream.listen((sync) {
         final types = {for (final e in sync.accountData ?? []) e.type};
         if (types.contains(pointerType)) _followPointer();
-        if (types.contains(serverType)) notifyListeners();
+        if (types.contains(serverType)) _serverChanged();
       });
+      _serverChanged();
     } catch (e, s) {
       Logs().w('Transcript sync unavailable', e, s);
     }
@@ -165,10 +174,12 @@ class TranscriptSync extends ChangeNotifier {
     for (final echo in _echoes.values) {
       if (!echo.isCompleted) echo.complete();
     }
-    for (final offload in _offloads.values) {
-      if (!offload.isCompleted) offload.complete(false);
+    _aliveTimer?.cancel();
+    for (final timer in _pending.values) {
+      timer.cancel();
     }
-    _offloads.clear();
+    _pending.clear();
+    _failures.clear();
     for (final wait in _translationWaits.values) {
       if (!wait.isCompleted) {
         wait.completeError(const ServerTranslationException('unavailable'));
@@ -269,8 +280,25 @@ class TranscriptSync extends ChangeNotifier {
     try {
       switch (event.type) {
         case transcriptType:
+          final error = c.tryGet<String>('error');
+          if (error != null) {
+            _claims[key]?.removeWhere((claim) => claim.deviceId == deviceId);
+            if (_claims[key]?.isEmpty ?? false) _claims.remove(key);
+            _pending.remove(key)?.cancel();
+            if (deviceId != client.deviceID &&
+                service.transcriptFor(key) == null) {
+              _failures[key] = RemoteTranscriptionFailure(
+                key: key,
+                reason: error,
+                deviceName: _deviceName(deviceId),
+              );
+            }
+            notifyListeners();
+            return;
+          }
           _claims.remove(key);
-          _offloads.remove(key)?.complete(true);
+          _pending.remove(key)?.cancel();
+          _failures.remove(key);
           notifyListeners();
           final at = DateTime.fromMillisecondsSinceEpoch(
             c.tryGet<int>('created_at') ??
@@ -317,10 +345,12 @@ class TranscriptSync extends ChangeNotifier {
               list.add(claim);
             }
             if (deviceId != client.deviceID) {
-              _offloads.remove(key)?.complete(true);
+              _pending.remove(key)?.cancel();
+              _failures.remove(key);
             }
           } else if (mine >= 0) {
             list.removeAt(mine);
+            _serverGaveUp(key, deviceId);
           }
           if (list.isEmpty) _claims.remove(key);
           _echoes.remove(c.tryGet<String>('nonce'))?.complete();
@@ -370,25 +400,85 @@ class TranscriptSync extends ChangeNotifier {
       transcribe: c.tryGet<bool>('transcribe') ?? false,
       translate: c.tryGet<bool>('translate') ?? false,
       languages: c.tryGetList<String>('languages') ?? const [],
+      aliveAt: switch (c.tryGet<int>('alive_at')) {
+        final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
+        null => null,
+      },
     );
   }
 
-  bool get transcribesOnServer =>
-      _room != null && (server?.transcribe ?? false);
+  ServerStatus _status(bool Function(HairyServer) capable) {
+    final server = this.server;
+    if (_room == null || server == null || !capable(server)) {
+      return ServerStatus.none;
+    }
+    return server.online ? ServerStatus.online : ServerStatus.offline;
+  }
 
-  bool get translatesOnServer => _room != null && (server?.translate ?? false);
+  ServerStatus get transcriptionStatus => _status((s) => s.transcribe);
 
-  Future<bool> offload(
-    String key,
-    TranscriptionTarget? target, {
-    required bool automatic,
-  }) async {
+  ServerStatus get translationStatus => _status((s) => s.translate);
+
+  /// Rebuilds listeners when the server's heartbeat runs out, since nothing
+  /// arrives through sync when it goes down.
+  void _serverChanged() {
+    _aliveTimer?.cancel();
+    final aliveAt = server?.aliveAt;
+    if (aliveAt != null) {
+      final left = aliveAt
+          .add(HairyServer.aliveWindow)
+          .difference(DateTime.now());
+      if (left > Duration.zero) {
+        _aliveTimer = Timer(left + const Duration(seconds: 1), notifyListeners);
+      }
+    }
+    notifyListeners();
+  }
+
+  /// The server's claim ended without a transcript or a failure: it stopped
+  /// (crash, restart, or its heartbeat ran out mid-job).
+  void _serverGaveUp(String key, String deviceId) {
+    if (deviceId != server?.deviceId) return;
+    if (_failures.containsKey(key) || service.transcriptFor(key) != null) {
+      return;
+    }
+    _failures[key] = RemoteTranscriptionFailure(
+      key: key,
+      reason: 'stopped',
+      deviceName: _deviceName(deviceId),
+    );
+  }
+
+  bool isWaitingForServer(String key) => _pending.containsKey(key);
+
+  RemoteTranscriptionFailure? remoteFailureFor(String key) => _failures[key];
+
+  void clearRemoteFailure(String key) {
+    if (_failures.remove(key) != null) notifyListeners();
+  }
+
+  Future<bool> requestServer(String key, TranscriptionTarget? target) async {
     final room = _room;
     final eventId = _eventIdOf(key);
-    if (room == null || eventId == null || target == null) return false;
-    if (!transcribesOnServer) return false;
-    if (remoteClaimFor(key) != null) return true;
-    final taken = _offloads[key] ??= Completer<bool>();
+    final server = this.server;
+    if (room == null || eventId == null || target == null || server == null) {
+      return false;
+    }
+    if (transcriptionStatus != ServerStatus.online) return false;
+    if (remoteClaimFor(key) != null || _pending.containsKey(key)) return true;
+    _failures.remove(key);
+    _pending[key] = Timer(_claimWait, () {
+      _pending.remove(key);
+      if (remoteClaimFor(key) == null && service.transcriptFor(key) == null) {
+        _failures[key] = RemoteTranscriptionFailure(
+          key: key,
+          reason: 'no_response',
+          deviceName: _deviceName(server.deviceId),
+        );
+      }
+      notifyListeners();
+    });
+    notifyListeners();
     try {
       await room.sendEvent(
         {
@@ -399,15 +489,12 @@ class TranscriptSync extends ChangeNotifier {
         type: requestType,
         displayPendingEvent: false,
       );
-      return await taken.future.timeout(
-        automatic ? _automaticOffload : _manualOffload,
-        onTimeout: () => false,
-      );
+      return true;
     } catch (e) {
       Logs().w('Unable to ask the HairyChat server to transcribe', e);
+      _pending.remove(key)?.cancel();
+      notifyListeners();
       return false;
-    } finally {
-      if (identical(_offloads[key], taken)) _offloads.remove(key);
     }
   }
 
@@ -428,7 +515,7 @@ class TranscriptSync extends ChangeNotifier {
     final cached = cachedTranslation(eventId, editEventId, target);
     if (cached != null) return cached;
     final room = _room;
-    if (room == null || !translatesOnServer) {
+    if (room == null || translationStatus != ServerStatus.online) {
       throw const ServerTranslationException('unavailable');
     }
     final cacheKey = _translationKey(eventId, editEventId, target);
@@ -462,6 +549,13 @@ class TranscriptSync extends ChangeNotifier {
     }
   }
 
+  String? get serverName {
+    final server = this.server;
+    return server == null ? null : _deviceName(server.deviceId);
+  }
+
+  DateTime? get serverAliveAt => server?.aliveAt;
+
   String _deviceName(String deviceId) =>
       client
           .userDeviceKeys[client.userID]
@@ -477,6 +571,11 @@ class TranscriptSync extends ChangeNotifier {
   void _scheduleExpiry() {
     _expiryTimer?.cancel();
     final now = DateTime.now();
+    _claims.forEach((key, list) {
+      for (final c in list.where((c) => !c.expiresAt.isAfter(now))) {
+        _serverGaveUp(key, c.deviceId);
+      }
+    });
     _claims.removeWhere((_, list) {
       list.removeWhere((c) => !c.expiresAt.isAfter(now));
       return list.isEmpty;
@@ -641,28 +740,34 @@ class TranscriptSyncHub extends ChangeNotifier
 
   TranscriptSync? forUser(String? userId) => _byUser[userId];
 
-  HairyServer? get transcribingServer => _byUser.values
-      .where((s) => s.transcribesOnServer)
-      .map((s) => s.server)
+  /// The first account with a HairyChat server that transcribes.
+  TranscriptSync? get transcriptionSync => _byUser.values
+      .where((s) => s.transcriptionStatus != ServerStatus.none)
       .firstOrNull;
 
-  bool get translatesOnServer =>
-      _byUser.values.any((s) => s.translatesOnServer);
-
-  String deviceName(HairyServer server) =>
-      _byUser.values.firstOrNull?._deviceName(server.deviceId) ??
-      server.deviceId;
+  /// The first account with a HairyChat server that translates.
+  TranscriptSync? get translationSync => _byUser.values
+      .where((s) => s.translationStatus != ServerStatus.none)
+      .firstOrNull;
 
   @override
-  bool hasServer(String key) => _for(key)?.transcribesOnServer ?? false;
+  ServerStatus serverStatus(String key) =>
+      _for(key)?.transcriptionStatus ?? ServerStatus.none;
 
   @override
-  Future<bool> offload(
-    String key,
-    TranscriptionTarget? target, {
-    required bool automatic,
-  }) async =>
-      await _for(key)?.offload(key, target, automatic: automatic) ?? false;
+  Future<bool> requestServer(String key, TranscriptionTarget? target) async =>
+      await _for(key)?.requestServer(key, target) ?? false;
+
+  @override
+  bool isWaitingForServer(String key) =>
+      _for(key)?.isWaitingForServer(key) ?? false;
+
+  @override
+  RemoteTranscriptionFailure? remoteFailureFor(String key) =>
+      _for(key)?.remoteFailureFor(key);
+
+  @override
+  void clearRemoteFailure(String key) => _for(key)?.clearRemoteFailure(key);
 
   @override
   Future<bool> claim(String key, TranscriptionTarget? target) async =>

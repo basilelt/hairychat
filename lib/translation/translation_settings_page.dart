@@ -1,6 +1,7 @@
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/pages/settings_transcription/hairy_server_tile.dart';
 import 'package:fluffychat/translation/translation_actions.dart';
 import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/utils/size_string.dart';
@@ -122,15 +123,27 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                   ListTile(title: Text(l10n.translationNotAvailable)),
                 ListenableBuilder(
                   listenable: TranscriptionProvider.syncHub,
-                  builder: (context, _) =>
-                      TranscriptionProvider.syncHub.translatesOnServer
-                      ? SettingsSwitchListTile.adaptive(
+                  builder: (context, _) {
+                    final sync = TranscriptionProvider.syncHub.translationSync;
+                    if (sync == null) return const SizedBox.shrink();
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SettingsSwitchListTile.adaptive(
                           title: l10n.translationOnServer,
                           subtitle: l10n.translationOnServerDescription,
                           setting: AppSettings.translationOnServer,
                           onChanged: (_) => setState(() {}),
-                        )
-                      : const SizedBox.shrink(),
+                        ),
+                        if (AppSettings.translationOnServer.value)
+                          HairyServerTile(
+                            description: sync.serverName ?? '',
+                            status: sync.translationStatus,
+                            aliveAt: sync.serverAliveAt,
+                          ),
+                      ],
+                    );
+                  },
                 ),
                 SettingsSwitchListTile.adaptive(
                   title: l10n.translationWifiOnly,
