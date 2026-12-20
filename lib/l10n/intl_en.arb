@@ -3212,22 +3212,24 @@
     "translationLanguages": "Languages and models",
     "translationDescription": "Translations run entirely on this device. Language models are downloaded once from Mozilla's servers; message text never leaves the device.",
     "translationWifiOnly": "Download models on Wi-Fi only",
-    "translationFrom": "From {language}",
-    "@translationFrom": {
+    "translationAvailableDescription": "Download the languages you want translated into {language}.",
+    "@translationAvailableDescription": {
         "placeholders": {
             "language": {
                 "type": "String"
             }
         }
     },
-    "translationInto": "Into {language}",
-    "@translationInto": {
+    "translationDownloadSize": "{size} to download",
+    "@translationDownloadSize": {
         "placeholders": {
-            "language": {
+            "size": {
                 "type": "String"
             }
         }
     },
+    "translationReady": "Ready",
+    "translationSearchLanguages": "Search languages",
     "translationDownloadTitle": "Download translation models",
     "translationDownloadQuestion": "Download {size} to translate from {source} to {target}?",
     "@translationDownloadQuestion": {

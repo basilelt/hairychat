@@ -23,10 +23,16 @@ class TranslationSettingsPage extends StatefulWidget {
 
 class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
   TranslationManager get m => widget.manager ?? TranslationManager.instance;
-  Future<ModelCatalog?>? _catalog;
-  Future<List<InstalledModel>>? _installed;
-  Future<int>? _usage;
+  Future<List<Object?>>? _data;
   Object? _catalogError;
+  final _search = TextEditingController();
+
+  bool _matches(String code) {
+    final q = _search.text.trim().toLowerCase();
+    return q.isEmpty ||
+        code.toLowerCase().startsWith(q) ||
+        languageName(code).toLowerCase().contains(q);
+  }
 
   @override
   void initState() {
@@ -38,6 +44,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
   @override
   void dispose() {
     m.removeListener(_reload);
+    _search.dispose();
     super.dispose();
   }
 
@@ -45,12 +52,14 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
     if (!mounted) return;
     setState(() {
       _catalogError = null;
-      _catalog = m.catalog(refresh: refresh).catchError((Object e) {
-        _catalogError = e;
-        return null as ModelCatalog?;
-      });
-      _installed = m.installed();
-      _usage = m.diskUsage();
+      _data = Future.wait<Object?>([
+        m.catalog(refresh: refresh).catchError((Object e) {
+          _catalogError = e;
+          return null as ModelCatalog?;
+        }),
+        m.installed(),
+        m.diskUsage(),
+      ]);
     });
   }
 
@@ -79,7 +88,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
       ),
       body: MaxWidthBody(
         child: FutureBuilder<List<Object?>>(
-          future: Future.wait<Object?>([_catalog!, _installed!, _usage!]),
+          future: _data,
           builder: (context, snapshot) {
             final catalog = snapshot.data?[0] as ModelCatalog?;
             final installed =
@@ -88,6 +97,17 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
             final have = {for (final i in installed) i.direction};
             final codes = (catalog?.languages.toList() ?? <String>[])
               ..sort((a, b) => languageName(a).compareTo(languageName(b)));
+            final target = m.prefs.globalTarget ?? appTarget;
+            bool ready(String code) =>
+                catalog!.chainFor(code, target).every(have.contains);
+            final available = [
+              for (final c in codes)
+                if (c != target && catalog!.chainFor(c, target).isNotEmpty) c,
+            ];
+            final languages = [
+              ...available.where(ready),
+              ...available.where((c) => !ready(c)),
+            ];
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -131,7 +151,7 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                           '${l10n.translationAppLanguage} (${languageName(appTarget)})',
                         ),
                       ),
-                      for (final c in codes)
+                      for (final c in {...codes, ?m.prefs.globalTarget})
                         DropdownMenuItem(
                           value: c,
                           child: Text(languageName(c)),
@@ -174,8 +194,13 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                     ),
                   ),
                 const Divider(),
-                ListTile(title: Text(l10n.translationAvailable)),
-                if (snapshot.connectionState != ConnectionState.done)
+                ListTile(
+                  title: Text(l10n.translationAvailable),
+                  subtitle: Text(
+                    l10n.translationAvailableDescription(languageName(target)),
+                  ),
+                ),
+                if (!snapshot.hasData)
                   const Center(child: CircularProgressIndicator())
                 else if (catalog == null)
                   ListTile(
@@ -183,14 +208,41 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                     subtitle: _catalogError == null
                         ? null
                         : Text('$_catalogError'),
+                  )
+                else if (languages.isEmpty)
+                  ListTile(title: Text(l10n.translationUnsupported))
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.search_outlined),
+                        hintText: l10n.translationSearchLanguages,
+                        suffixIcon: _search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: l10n.clear,
+                                icon: const Icon(Icons.clear_outlined),
+                                onPressed: () => setState(_search.clear),
+                              ),
+                      ),
+                    ),
                   ),
-                for (final code in codes.where((c) => c != 'en'))
-                  _LanguageTile(
-                    manager: m,
-                    catalog: catalog!,
-                    code: code,
-                    installed: have,
-                  ),
+                  for (final code in languages.where(_matches))
+                    _LanguageTile(
+                      key: ValueKey('translation-language-$code'),
+                      manager: m,
+                      catalog: catalog,
+                      code: code,
+                      chain: catalog.chainFor(code, target),
+                      installed: have,
+                    ),
+                ],
               ],
             );
           },
@@ -202,70 +254,78 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
 
 class _LanguageTile extends StatelessWidget {
   const _LanguageTile({
+    super.key,
     required this.manager,
     required this.catalog,
     required this.code,
+    required this.chain,
     required this.installed,
   });
 
   final TranslationManager manager;
   final ModelCatalog catalog;
   final String code;
+  final List<ModelDirection> chain;
   final Set<ModelDirection> installed;
-
-  Widget _chip(BuildContext context, String label, ModelDirection d) {
-    final pkg = catalog.package(d);
-    if (pkg == null) return const SizedBox.shrink();
-    return ValueListenableBuilder(
-      valueListenable: manager.downloads,
-      builder: (context, downloads, _) {
-        final progress = downloads[d.key];
-        final have = installed.contains(d);
-        return Padding(
-          padding: const EdgeInsets.only(right: 8, top: 4),
-          child: FilterChip(
-            selected: have,
-            showCheckmark: true,
-            label: Text(
-              progress != null
-                  ? '$label ${(progress.fraction * 100).round()}%'
-                  : '$label · ${pkg.size.sizeString}',
-            ),
-            onSelected: (_) async {
-              if (progress != null) {
-                manager.cancelDownload(d);
-              } else if (have) {
-                await manager.delete(d);
-              } else {
-                await runModelDownload(context, [d], manager: manager);
-              }
-            },
-          ),
-        );
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final name = languageName(code);
-    return ListTile(
-      title: Text(name),
-      subtitle: Wrap(
-        children: [
-          _chip(
-            context,
-            l10n.translationFrom(name),
-            ModelDirection(code, 'en'),
+    final theme = Theme.of(context);
+    final missing = chain.where((d) => !installed.contains(d)).toList();
+    final size = missing.fold<int>(
+      0,
+      (s, d) => s + (catalog.package(d)?.size ?? 0),
+    );
+    return ValueListenableBuilder(
+      valueListenable: manager.downloads,
+      builder: (context, downloads, _) {
+        final active = missing.where((d) => downloads.containsKey(d.key));
+        final downloading = active.isNotEmpty;
+        final done = active.fold<int>(0, (s, d) => s + downloads[d.key]!.done);
+        final title = Text(languageName(code));
+        if (missing.isEmpty) {
+          return ListTile(
+            title: title,
+            subtitle: Text(l10n.translationReady),
+            trailing: Icon(
+              Icons.check_circle,
+              color: theme.colorScheme.primary,
+            ),
+          );
+        }
+        if (downloading) {
+          return ListTile(
+            title: title,
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(
+                value: size == 0 ? null : done / size,
+              ),
+            ),
+            trailing: IconButton(
+              tooltip: l10n.cancel,
+              icon: const Icon(Icons.close_outlined),
+              onPressed: () {
+                for (final d in missing) {
+                  manager.cancelDownload(d);
+                }
+              },
+            ),
+          );
+        }
+        void download() => runModelDownload(context, missing, manager: manager);
+        return ListTile(
+          title: title,
+          subtitle: Text(l10n.translationDownloadSize(size.sizeString)),
+          onTap: download,
+          trailing: IconButton(
+            tooltip: l10n.download,
+            icon: const Icon(Icons.download_outlined),
+            onPressed: download,
           ),
-          _chip(
-            context,
-            l10n.translationInto(name),
-            ModelDirection('en', code),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

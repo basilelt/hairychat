@@ -96,13 +96,14 @@ extension on FluffyChatTester {
           matching: find.byType(Scrollable),
         )
         .first;
-    for (final lang in ['Français', 'Español', 'Deutsch']) {
-      await tester.scrollUntilVisible(
-        _rich('From $lang'),
-        300,
-        scrollable: scrollable,
-      );
-      await tapOn(_rich('From $lang'), pumpAndSettle: false);
+    for (final (code, lang) in [
+      ('fr', 'Français'),
+      ('es', 'Español'),
+      ('de', 'Deutsch'),
+    ]) {
+      final row = find.byKey(ValueKey('translation-language-$code'));
+      await tester.scrollUntilVisible(row, 300, scrollable: scrollable);
+      await tapOn(row, pumpAndSettle: false);
       await waitFor('$lang → English', timeout: const Duration(minutes: 5));
     }
     await tester.scrollUntilVisible(
