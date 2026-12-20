@@ -312,6 +312,7 @@ class ChatListController extends State<ChatList>
   }
 
   void cancelSearch({bool unfocus = true}) {
+    _coolDown?.cancel();
     setState(() {
       searchController.clear();
       isSearchMode = false;
