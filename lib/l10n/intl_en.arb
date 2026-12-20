@@ -3335,5 +3335,7 @@
     "transcriptionServerActive": "Your HairyChat server ({device}) transcribes voice messages. This device only does it when the server doesn't answer.",
     "@transcriptionServerActive": {"type": "String", "placeholders": {"device": {"type": "String"}}},
     "translationOnServer": "Translate on my HairyChat server",
-    "translationOnServerDescription": "No models needed on this device. The server is one of your own devices: it reads the message itself through your end-to-end encrypted transcript sync."
+    "translationOnServerDescription": "No models needed on this device. The server is one of your own devices: it reads the message itself through your end-to-end encrypted transcript sync.",
+    "addACaption": "Add a caption...",
+    "sendInOriginalQuality": "Send in original quality"
 }

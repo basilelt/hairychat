@@ -162,16 +162,7 @@ class ChatController extends State<ChatPageWithRoom>
     setState(() => dragging = false);
     if (details.files.isEmpty) return;
 
-    await showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: details.files,
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    await _showSendFileDialog(details.files);
   }
 
   bool get canSaveSelectedEvent =>
@@ -380,16 +371,7 @@ class ChatController extends State<ChatPageWithRoom>
         .map((item) => item.value)
         .toList();
     if (files.isEmpty) return;
-    showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: files,
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    _showSendFileDialog(files);
   }
 
   KeyEventResult _customEnterKeyHandling(FocusNode node, KeyEvent evt) {
@@ -879,20 +861,30 @@ class ChatController extends State<ChatPageWithRoom>
     });
   }
 
-  Future<void> sendFileAction({FileType type = FileType.any}) async {
-    final files = await selectFiles(context, allowMultiple: true, type: type);
-    if (files.isEmpty) return;
-    if (!mounted) return;
-    await showAdaptiveDialog(
+  Future<void> _showSendFileDialog(List<XFile> files) async {
+    final sent = await showScaffoldDialog<bool>(
       context: context,
+      maxWidth: 720,
+      maxHeight: 900,
       builder: (c) => SendFileDialog(
         files: files,
         room: room,
         outerContext: context,
         threadRootEventId: activeThreadId,
         threadLastEventId: threadLastEventId,
+        inReplyTo: replyEvent,
       ),
     );
+    if (sent == true && mounted) clearReplyEvent();
+  }
+
+  void clearReplyEvent() => setState(() => replyEvent = null);
+
+  Future<void> sendFileAction({FileType type = FileType.any}) async {
+    final files = await selectFiles(context, allowMultiple: true, type: type);
+    if (files.isEmpty) return;
+    if (!mounted) return;
+    await _showSendFileDialog(files);
   }
 
   Future<void> sendImageFromClipBoard(Uint8List? image) async {
@@ -900,23 +892,9 @@ class ChatController extends State<ChatPageWithRoom>
     final mimeType = lookupMimeType('', headerBytes: image) ?? 'image/png';
     final ext = extensionFromMime(mimeType) ?? 'png';
     final fileName = 'image_${DateTime.now().millisecondsSinceEpoch}.$ext';
-    await showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: [
-          XFile.fromData(
-            image,
-            mimeType: mimeType,
-            name: fileName,
-            path: fileName,
-          ),
-        ],
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    await _showSendFileDialog([
+      XFile.fromData(image, mimeType: mimeType, name: fileName, path: fileName),
+    ]);
   }
 
   Future<void> openGalleryAction() async {
@@ -927,16 +905,7 @@ class ChatController extends State<ChatPageWithRoom>
     if (files.isEmpty) return;
     if (!mounted) return;
 
-    await showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: files,
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    await _showSendFileDialog(files);
   }
 
   Future<void> openCameraAction() async {
@@ -945,16 +914,7 @@ class ChatController extends State<ChatPageWithRoom>
     if (file == null) return;
     if (!mounted) return;
 
-    await showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: [file],
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    await _showSendFileDialog([file]);
   }
 
   Future<void> _handleClipboardFilePasteWeb(web.Event event) async {
@@ -988,32 +948,14 @@ class ChatController extends State<ChatPageWithRoom>
     if (xFiles == null || xFiles.isEmpty) return;
 
     if (!mounted) return;
-    showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: xFiles,
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    _showSendFileDialog(xFiles);
   }
 
   Future<void> _handleClipboardImagePaste() async {
     final files = await Pasteboard.files();
     if (files.isNotEmpty) {
       if (!mounted) return;
-      await showAdaptiveDialog(
-        context: context,
-        builder: (c) => SendFileDialog(
-          files: files.map(XFile.new).toList(),
-          room: room,
-          outerContext: context,
-          threadRootEventId: activeThreadId,
-          threadLastEventId: threadLastEventId,
-        ),
-      );
+      await _showSendFileDialog(files.map(XFile.new).toList());
       return;
     }
     final image = await Pasteboard.image;
@@ -1050,16 +992,7 @@ class ChatController extends State<ChatPageWithRoom>
     if (file == null) return;
     if (!mounted) return;
 
-    await showAdaptiveDialog(
-      context: context,
-      builder: (c) => SendFileDialog(
-        files: [file],
-        room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
-        threadLastEventId: threadLastEventId,
-      ),
-    );
+    await _showSendFileDialog([file]);
   }
 
   Future<void> onVoiceMessageSend(

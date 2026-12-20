@@ -35,6 +35,7 @@ Future<void> sendKlipyGif(
   KlipyClient klipy,
   KlipyGif gif,
   String query, {
+  Event? inReplyTo,
   EventId? threadRootEventId,
   EventId? threadLastEventId,
 }) async {
@@ -58,6 +59,7 @@ Future<void> sendKlipyGif(
         'h': ?gif.send.height,
       },
     },
+    inReplyTo: inReplyTo,
     threadRootEventId: threadRootEventId,
     threadLastEventId: threadLastEventId,
   );
@@ -68,10 +70,12 @@ class GifPicker extends StatefulWidget {
   final Room room;
   final EventId? threadRootEventId;
   final EventId? threadLastEventId;
+  final Event? inReplyTo;
   final VoidCallback? onSent;
 
   const GifPicker({
     required this.room,
+    this.inReplyTo,
     this.threadRootEventId,
     this.threadLastEventId,
     this.onSent,
@@ -192,6 +196,7 @@ class _GifPickerState extends State<GifPicker> {
         client,
         gif,
         _query,
+        inReplyTo: widget.inReplyTo,
         threadRootEventId: widget.threadRootEventId,
         threadLastEventId: widget.threadLastEventId,
       );

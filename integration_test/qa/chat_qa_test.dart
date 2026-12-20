@@ -183,7 +183,11 @@ void main() {
       await pumpFor(t, const Duration(milliseconds: 500));
     }
 
-    Future<void> openSendDialog(Room room, String path) async {
+    Future<void> openSendDialog(
+      Room room,
+      String path, {
+      Event? inReplyTo,
+    }) async {
       final ctx = t.element(find.byType(Scaffold).first);
       unawaited(
         showDialog(
@@ -194,6 +198,7 @@ void main() {
             outerContext: ctx,
             threadLastEventId: null,
             threadRootEventId: null,
+            inReplyTo: inReplyTo,
           ),
         ),
       );
@@ -406,11 +411,18 @@ void main() {
           await dismiss();
         }
         await AppSettings.fitDiscordLimit.setItem(false);
-        await openSendDialog(room, '$media/photo.png');
+        final replyTarget = room.lastEvent!;
+        await openSendDialog(room, '$media/photo.png', inReplyTo: replyTarget);
         await shot(t, '66-send-photo-nofit');
-        await t.tap(find.text('Send'));
+        await t.tap(find.byKey(const ValueKey('send_file_send_button')));
         await pumpFor(t, const Duration(seconds: 3));
         await shot(t, '67-image-sent');
+        final sent = room.lastEvent!;
+        if (sent.messageType != MessageTypes.Image ||
+            sent.relationshipType != RelationshipTypes.reply ||
+            sent.relationshipEventId != replyTarget.eventId) {
+          throw StateError('image was not sent as a reply');
+        }
       });
 
       await step('room-details', () async {

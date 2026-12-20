@@ -116,7 +116,7 @@ extension on FluffyChatTester {
     }
     await shot('send_dialog_${prefix}_$themeName');
     final started = DateTime.now().subtract(const Duration(seconds: 2));
-    await tap(find.text('Send'));
+    await tap(find.byKey(const ValueKey('send_file_send_button')));
     final event = await waitForSent(room, prefix, msgtype, started);
     final seconds = DateTime.now().difference(started).inSeconds;
     final file = await event.downloadAndDecryptAttachment();

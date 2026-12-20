@@ -92,9 +92,11 @@ class ChatEmojiPicker extends StatelessWidget {
                                   'url': sticker.url.toString(),
                                 },
                                 type: EventTypes.Sticker,
+                                inReplyTo: controller.replyEvent,
                                 threadRootEventId: controller.activeThreadId,
                                 threadLastEventId: controller.threadLastEventId,
                               );
+                              controller.clearReplyEvent();
                               controller.hideEmojiPicker();
                             },
                           ),
@@ -108,9 +110,13 @@ class ChatEmojiPicker extends StatelessWidget {
                           ),
                           GifPicker(
                             room: controller.room,
+                            inReplyTo: controller.replyEvent,
                             threadRootEventId: controller.activeThreadId,
                             threadLastEventId: controller.threadLastEventId,
-                            onSent: controller.hideEmojiPicker,
+                            onSent: () {
+                              controller.clearReplyEvent();
+                              controller.hideEmojiPicker();
+                            },
                           ),
                         ],
                       ),
