@@ -42,6 +42,9 @@ jobs:
       - uses: ./.github/actions/ccache
         with:
           key: macos
+      - uses: ./.github/actions/sccache
+        with:
+          key: macos-debug
       - name: Use ad-hoc code signing
         run: |
           sed -i '' \
@@ -108,6 +111,9 @@ jobs:
       - uses: ./.github/actions/ccache
         with:
           key: macos
+      - uses: ./.github/actions/sccache
+        with:
+          key: macos-debug
       - name: Use ad-hoc code signing
         run: |
           sed -i '' \

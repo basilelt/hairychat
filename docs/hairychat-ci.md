@@ -103,3 +103,13 @@ The `tap` job of `hairy-release.yml` runs after a stable (non-prerelease) tag ha
 Bulk upgrade: run the "Hairy upgrade deps" workflow (optionally with `major`), which opens a PR, or locally `flutter pub upgrade --major-versions`. With `SYNC_TOKEN` unset, the repository setting "Allow GitHub Actions to create pull requests" must be on.
 
 Sync lockfile handling: if an upstream merge conflicts only in `pubspec.lock` (and/or `.github/dependabot.yml`), the sync takes upstream's lock, runs `flutter pub get` with the pinned Flutter version so it fits the merged `pubspec.yaml`, and commits the merge. Any other conflict, including `pubspec.yaml`, aborts and opens the issue.
+
+## Caches
+
+GitHub keeps 10 GB of caches per repository and a tag run can only read caches saved on `main`. The pipelines therefore save on `main` only and every other ref restores.
+
+- Linux packages: `.github/actions/apt-deps` restores one shared package set per runner image (`ImageOS` and `ImageVersion` are part of the key). It checks the result and falls back to `apt-get` when something is missing. A runner image rotation is a cold run.
+- Rust (`flutter_vodozemac`, built from source by cargokit on every platform): `.github/actions/sccache`, one cache per platform and cargo profile.
+- Native translation engine: `.github/actions/ccache`.
+- Release profile caches (`*-release` sccache keys) are saved when `Hairy release` runs from `main` through `workflow_dispatch` without a tag. Run it once after a runner image rotation or a dependency bump to warm the next tag.
+- Windows jobs do not use the Flutter SDK and pub caches: restoring them took 105 to 154 s per job and held 2 GB of the budget.

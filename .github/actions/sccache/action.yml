@@ -1,0 +1,37 @@
+name: sccache for the Rust plugins
+
+description: Wraps rustc with sccache so cargokit's builds of flutter_vodozemac reuse compiled dependencies, and persists the cache on main only
+
+inputs:
+  key:
+    description: Cache scope, one per OS, architecture, target and cargo profile
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      with:
+        version: v0.22.0
+    - name: Configure sccache
+      id: setup
+      shell: bash
+      run: |
+        {
+          echo "RUSTC_WRAPPER=${SCCACHE_PATH:-sccache}"
+          echo "SCCACHE_DIR=$RUNNER_TEMP/sccache"
+          echo "SCCACHE_CACHE_SIZE=300M"
+        } >> "$GITHUB_ENV"
+        echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: github.ref == 'refs/heads/main'
+      with:
+        path: ${{ runner.temp }}/sccache
+        key: sccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.key }}-${{ steps.setup.outputs.week }}
+        restore-keys: sccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.key }}-
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: github.ref != 'refs/heads/main'
+      with:
+        path: ${{ runner.temp }}/sccache
+        key: sccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.key }}-none
+        restore-keys: sccache-${{ runner.os }}-${{ runner.arch }}-${{ inputs.key }}-
