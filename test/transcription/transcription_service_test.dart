@@ -95,6 +95,22 @@ class FakeCoordinator extends ChangeNotifier
   final published = <String>[];
   final retracted = <(String, String?, bool)>[];
   final Map<String, RemoteTranscriptionClaim> remote = {};
+  bool server = false;
+  bool serverTakes = true;
+  final offloaded = <(String, bool)>[];
+
+  @override
+  bool hasServer(String key) => server;
+
+  @override
+  Future<bool> offload(
+    String key,
+    TranscriptionTarget? target, {
+    required bool automatic,
+  }) async {
+    offloaded.add((key, automatic));
+    return serverTakes;
+  }
 
   @override
   Future<bool> claim(String key, TranscriptionTarget? target) async {
@@ -452,6 +468,38 @@ void main() {
       );
       expect(queued, isFalse);
       expect(service.remoteClaimFor('a')?.deviceName, 'Laptop');
+    });
+
+    test('automatic jobs are left to the server when it takes them', () async {
+      coordinator.server = true;
+      final queued = await service.enqueueAutomatically(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      expect(queued, isFalse);
+      expect(coordinator.offloaded, [('a', true)]);
+      expect(engine.started, isEmpty);
+      expect(service.stateFor('a'), isNull);
+    });
+
+    test('automatic jobs run locally when the server stays silent', () async {
+      coordinator
+        ..server = true
+        ..serverTakes = false;
+      final queued = await service.enqueueAutomatically(
+        key: 'a',
+        loadAudio: () => audio('A'),
+        config: config,
+      );
+      await settle();
+      expect(queued, isTrue);
+      expect(engine.started, hasLength(1));
+    });
+
+    test('nothing is offloaded without a server', () async {
+      expect(await service.offload('a', null), isFalse);
+      expect(coordinator.offloaded, isEmpty);
     });
 
     test('delete retracts the synced copy', () async {

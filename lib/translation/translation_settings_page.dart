@@ -4,6 +4,7 @@ import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/translation/translation_actions.dart';
 import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/utils/size_string.dart';
+import 'package:fluffychat/utils/transcription/transcription_provider.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/layouts/max_width_body.dart';
 import 'package:fluffychat/widgets/settings_switch_list_tile.dart';
@@ -99,6 +100,18 @@ class _TranslationSettingsPageState extends State<TranslationSettingsPage> {
                 ),
                 if (!TranslationManager.platformSupported)
                   ListTile(title: Text(l10n.translationNotAvailable)),
+                ListenableBuilder(
+                  listenable: TranscriptionProvider.syncHub,
+                  builder: (context, _) =>
+                      TranscriptionProvider.syncHub.translatesOnServer
+                      ? SettingsSwitchListTile.adaptive(
+                          title: l10n.translationOnServer,
+                          subtitle: l10n.translationOnServerDescription,
+                          setting: AppSettings.translationOnServer,
+                          onChanged: (_) => setState(() {}),
+                        )
+                      : const SizedBox.shrink(),
+                ),
                 SettingsSwitchListTile.adaptive(
                   title: l10n.translationWifiOnly,
                   setting: AppSettings.translationWifiOnly,

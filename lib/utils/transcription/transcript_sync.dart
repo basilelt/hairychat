@@ -25,6 +25,42 @@ class _Claim {
   final TranscriptionTarget target;
 }
 
+/// The account's headless HairyChat server device, from account data.
+class HairyServer {
+  const HairyServer({
+    required this.deviceId,
+    required this.transcribe,
+    required this.translate,
+    required this.languages,
+  });
+
+  final String deviceId;
+  final bool transcribe;
+  final bool translate;
+  final List<String> languages;
+}
+
+class ServerTranslation {
+  const ServerTranslation({
+    required this.target,
+    this.source,
+    this.text,
+    this.html,
+    this.error,
+  });
+
+  final String target;
+  final String? source;
+  final String? text;
+  final String? html;
+  final String? error;
+}
+
+class ServerTranslationException implements Exception {
+  const ServerTranslationException(this.code);
+  final String code;
+}
+
 /// Syncs transcripts of one account between its devices through a private,
 /// end-to-end encrypted room that only the user is in. The room id is kept
 /// in account data so every device finds the same room.
@@ -45,6 +81,13 @@ class TranscriptSync extends ChangeNotifier {
   static const pointerType = 'chat.hairy.transcripts_room';
   static const transcriptType = 'chat.hairy.transcript';
   static const claimType = 'chat.hairy.transcript.claim';
+  static const requestType = 'chat.hairy.transcript.request';
+  static const serverType = 'chat.hairy.server';
+  static const translationRequestType = 'chat.hairy.translation.request';
+  static const translationType = 'chat.hairy.translation';
+  static const _manualOffload = Duration(seconds: 10);
+  static const _automaticOffload = Duration(seconds: 20);
+  static const _translationTimeout = Duration(seconds: 30);
   static const _echoTimeout = Duration(seconds: 10);
   static const _minClaim = Duration(minutes: 2);
 
@@ -55,6 +98,9 @@ class TranscriptSync extends ChangeNotifier {
   bool _stopped = false;
   final Map<String, List<_Claim>> _claims = {};
   final Map<String, Completer<void>> _echoes = {};
+  final Map<String, Completer<bool>> _offloads = {};
+  final Map<String, ServerTranslation> _translations = {};
+  final Map<String, Completer<ServerTranslation>> _translationWaits = {};
   final _random = Random.secure();
 
   String get _prefix => '${client.userID}|';
@@ -73,12 +119,11 @@ class TranscriptSync extends ChangeNotifier {
       final room = await _ensureRoom();
       if (room == null || _stopped) return;
       await _use(room);
-      _pointerSub = client.onSync.stream
-          .where(
-            (sync) =>
-                sync.accountData?.any((e) => e.type == pointerType) ?? false,
-          )
-          .listen((_) => _followPointer());
+      _pointerSub = client.onSync.stream.listen((sync) {
+        final types = {for (final e in sync.accountData ?? []) e.type};
+        if (types.contains(pointerType)) _followPointer();
+        if (types.contains(serverType)) notifyListeners();
+      });
     } catch (e, s) {
       Logs().w('Transcript sync unavailable', e, s);
     }
@@ -120,6 +165,16 @@ class TranscriptSync extends ChangeNotifier {
     for (final echo in _echoes.values) {
       if (!echo.isCompleted) echo.complete();
     }
+    for (final offload in _offloads.values) {
+      if (!offload.isCompleted) offload.complete(false);
+    }
+    _offloads.clear();
+    for (final wait in _translationWaits.values) {
+      if (!wait.isCompleted) {
+        wait.completeError(const ServerTranslationException('unavailable'));
+      }
+    }
+    _translationWaits.clear();
     _claims.clear();
     notifyListeners();
   }
@@ -215,6 +270,7 @@ class TranscriptSync extends ChangeNotifier {
       switch (event.type) {
         case transcriptType:
           _claims.remove(key);
+          _offloads.remove(key)?.complete(true);
           notifyListeners();
           final at = DateTime.fromMillisecondsSinceEpoch(
             c.tryGet<int>('created_at') ??
@@ -242,29 +298,167 @@ class TranscriptSync extends ChangeNotifier {
           final roomId = c.tryGet<String>('room_id');
           final ttl = Duration(milliseconds: c.tryGet<int>('ttl_ms') ?? 0);
           final list = _claims[key] ??= [];
-          list.removeWhere((claim) => claim.deviceId == deviceId);
+          final mine = list.indexWhere((claim) => claim.deviceId == deviceId);
           if (ttl > Duration.zero && roomId != null) {
-            list.add(
-              _Claim(
-                deviceId,
-                event.originServerTs.add(ttl),
-                TranscriptionTarget(
-                  roomId: roomId,
-                  eventId: eventId,
-                  roomName: client
-                      .getRoomById(RoomId(roomId))
-                      ?.getLocalizedDisplayname(),
-                ),
+            final claim = _Claim(
+              deviceId,
+              event.originServerTs.add(ttl),
+              TranscriptionTarget(
+                roomId: roomId,
+                eventId: eventId,
+                roomName: client
+                    .getRoomById(RoomId(roomId))
+                    ?.getLocalizedDisplayname(),
               ),
             );
+            if (mine >= 0) {
+              list[mine] = claim;
+            } else {
+              list.add(claim);
+            }
+            if (deviceId != client.deviceID) {
+              _offloads.remove(key)?.complete(true);
+            }
+          } else if (mine >= 0) {
+            list.removeAt(mine);
           }
           if (list.isEmpty) _claims.remove(key);
           _echoes.remove(c.tryGet<String>('nonce'))?.complete();
           _scheduleExpiry();
           notifyListeners();
+        case translationType:
+          final target = c.tryGet<String>('target');
+          if (target == null) return;
+          final cacheKey = _translationKey(
+            eventId,
+            c.tryGet<String>('edit_event_id'),
+            target,
+          );
+          final result = ServerTranslation(
+            target: target,
+            source: c.tryGet<String>('source'),
+            text: c.tryGet<String>('text'),
+            html: c.tryGet<String>('html'),
+            error: c.tryGet<String>('error'),
+          );
+          if (result.error == null) _translations[cacheKey] = result;
+          if (live || result.error == null) {
+            _translationWaits.remove(cacheKey)?.complete(result);
+          }
       }
     } catch (e, s) {
       Logs().w('Unable to apply synced transcript', e, s);
+    }
+  }
+
+  static String _translationKey(
+    String eventId,
+    String? editEventId,
+    String target,
+  ) => '$eventId|${editEventId ?? ''}|$target';
+
+  HairyServer? get server {
+    final c = client.accountData[serverType]?.content;
+    final deviceId = c?.tryGet<String>('device_id');
+    if (c == null || deviceId == null || deviceId == client.deviceID) {
+      return null;
+    }
+    final devices = client.userDeviceKeys[client.userID]?.deviceKeys;
+    if (devices == null || !devices.containsKey(deviceId)) return null;
+    return HairyServer(
+      deviceId: deviceId,
+      transcribe: c.tryGet<bool>('transcribe') ?? false,
+      translate: c.tryGet<bool>('translate') ?? false,
+      languages: c.tryGetList<String>('languages') ?? const [],
+    );
+  }
+
+  bool get transcribesOnServer =>
+      _room != null && (server?.transcribe ?? false);
+
+  bool get translatesOnServer => _room != null && (server?.translate ?? false);
+
+  Future<bool> offload(
+    String key,
+    TranscriptionTarget? target, {
+    required bool automatic,
+  }) async {
+    final room = _room;
+    final eventId = _eventIdOf(key);
+    if (room == null || eventId == null || target == null) return false;
+    if (!transcribesOnServer) return false;
+    if (remoteClaimFor(key) != null) return true;
+    final taken = _offloads[key] ??= Completer<bool>();
+    try {
+      await room.sendEvent(
+        {
+          'room_id': target.roomId,
+          'event_id': eventId,
+          'device_id': client.deviceID,
+        },
+        type: requestType,
+        displayPendingEvent: false,
+      );
+      return await taken.future.timeout(
+        automatic ? _automaticOffload : _manualOffload,
+        onTimeout: () => false,
+      );
+    } catch (e) {
+      Logs().w('Unable to ask the HairyChat server to transcribe', e);
+      return false;
+    } finally {
+      if (identical(_offloads[key], taken)) _offloads.remove(key);
+    }
+  }
+
+  ServerTranslation? cachedTranslation(
+    String eventId,
+    String? editEventId,
+    String target,
+  ) => _translations[_translationKey(eventId, editEventId, target)];
+
+  /// Asks the HairyChat server to translate a message. The server reads the
+  /// message itself, so no message text is sent.
+  Future<ServerTranslation> translate({
+    required String roomId,
+    required String eventId,
+    String? editEventId,
+    required String target,
+  }) async {
+    final cached = cachedTranslation(eventId, editEventId, target);
+    if (cached != null) return cached;
+    final room = _room;
+    if (room == null || !translatesOnServer) {
+      throw const ServerTranslationException('unavailable');
+    }
+    final cacheKey = _translationKey(eventId, editEventId, target);
+    final wait = _translationWaits[cacheKey] ??= Completer<ServerTranslation>();
+    try {
+      await room.sendEvent(
+        {
+          'room_id': roomId,
+          'event_id': eventId,
+          'edit_event_id': ?editEventId,
+          'target': target,
+          'device_id': client.deviceID,
+          'request_id': List.generate(
+            12,
+            (_) => _random.nextInt(36).toRadixString(36),
+          ).join(),
+        },
+        type: translationRequestType,
+        displayPendingEvent: false,
+      );
+      final result = await wait.future.timeout(_translationTimeout);
+      final error = result.error;
+      if (error != null) throw ServerTranslationException(error);
+      return result;
+    } on TimeoutException {
+      throw const ServerTranslationException('timeout');
+    } finally {
+      if (identical(_translationWaits[cacheKey], wait)) {
+        _translationWaits.remove(cacheKey);
+      }
     }
   }
 
@@ -444,6 +638,31 @@ class TranscriptSyncHub extends ChangeNotifier
     final i = key.indexOf('|');
     return i < 0 ? null : _byUser[key.substring(0, i)];
   }
+
+  TranscriptSync? forUser(String? userId) => _byUser[userId];
+
+  HairyServer? get transcribingServer => _byUser.values
+      .where((s) => s.transcribesOnServer)
+      .map((s) => s.server)
+      .firstOrNull;
+
+  bool get translatesOnServer =>
+      _byUser.values.any((s) => s.translatesOnServer);
+
+  String deviceName(HairyServer server) =>
+      _byUser.values.firstOrNull?._deviceName(server.deviceId) ??
+      server.deviceId;
+
+  @override
+  bool hasServer(String key) => _for(key)?.transcribesOnServer ?? false;
+
+  @override
+  Future<bool> offload(
+    String key,
+    TranscriptionTarget? target, {
+    required bool automatic,
+  }) async =>
+      await _for(key)?.offload(key, target, automatic: automatic) ?? false;
 
   @override
   Future<bool> claim(String key, TranscriptionTarget? target) async =>

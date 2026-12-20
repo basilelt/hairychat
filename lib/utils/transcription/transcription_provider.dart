@@ -7,6 +7,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fluffychat/config/setting_keys.dart';
+import 'package:fluffychat/translation/server_translator.dart';
+import 'package:fluffychat/translation/translation_manager.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/flutter_matrix_dart_sdk_database/builder.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/flutter_matrix_dart_sdk_database/cipher.dart';
 import 'package:fluffychat/utils/transcription/device_conditions.dart';
@@ -153,6 +155,7 @@ class TranscriptionProvider {
     );
     syncHub.add(userId, sync);
     service.coordinator ??= syncHub;
+    TranslationManager.instance.remote ??= ServerTranslator(syncHub);
     unawaited(sync.start());
   }
 

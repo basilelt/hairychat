@@ -35,6 +35,17 @@ class TranslationSource {
   final bool isHtml;
 }
 
+/// Translates on a device of the user's own account, such as their HairyChat
+/// server, instead of on this device.
+abstract class RemoteTranslator implements Listenable {
+  bool availableFor(Event event);
+  Future<TranslationResult> translate(
+    Event event,
+    TranslationSource source,
+    String target,
+  );
+}
+
 class TranslationManager extends ChangeNotifier {
   TranslationManager({
     TranslationService? service,
@@ -48,6 +59,12 @@ class TranslationManager extends ChangeNotifier {
   static final instance = TranslationManager();
 
   static bool get platformSupported => !kIsWeb && !PlatformInfos.isWindows;
+
+  RemoteTranslator? remote;
+
+  bool usesRemote(Event event) =>
+      AppSettings.translationOnServer.value &&
+      (remote?.availableFor(event) ?? false);
 
   final TranslationPrefs prefs;
   final http.Client? _http;
@@ -167,6 +184,25 @@ class TranslationManager extends ChangeNotifier {
     }
     final source = sourceOf(event);
     state.value = const EventTranslation(TranslationPhase.loading);
+    final remote = this.remote;
+    if (remote != null && usesRemote(event)) {
+      try {
+        final result = await remote.translate(event, source, target);
+        state.value = result.translated
+            ? EventTranslation(TranslationPhase.shown, result: result)
+            : EventTranslation(
+                manual ? TranslationPhase.failed : TranslationPhase.skipped,
+                result: result,
+                outcome: result.outcome,
+              );
+      } catch (e) {
+        state.value = EventTranslation(
+          manual ? TranslationPhase.failed : TranslationPhase.skipped,
+          error: e,
+        );
+      }
+      return;
+    }
     try {
       final svc = await service;
       final known = await cachedCatalog();

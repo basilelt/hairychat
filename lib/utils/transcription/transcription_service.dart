@@ -81,6 +81,17 @@ class RemoteTranscriptionClaim {
 abstract class TranscriptionCoordinator implements Listenable {
   /// Returns false when another device is already transcribing [key].
   Future<bool> claim(String key, TranscriptionTarget? target);
+
+  /// Whether the account of [key] has a HairyChat server that transcribes.
+  bool hasServer(String key);
+
+  /// Asks the HairyChat server to transcribe [key]. Returns true when the
+  /// server or another device took it in time. [automatic] jobs wait longer.
+  Future<bool> offload(
+    String key,
+    TranscriptionTarget? target, {
+    required bool automatic,
+  });
   Future<void> release(String key);
 
   /// Returns the id of the synced event, if it was published.
@@ -128,6 +139,7 @@ class TranscriptionService extends ChangeNotifier {
   final Map<String, _Job> _jobs = {};
   final Map<String, TranscriptionJobState> _states = {};
   final Map<String, TranscriptionFailure> _failures = {};
+  final Set<String> _offloading = {};
   final Map<String, Transcript> _memo = {};
   final Map<String, TranscriptionModel> _downloadingFor = {};
   final Map<String, TranscriptionTarget> _downloadTargets = {};
@@ -270,7 +282,31 @@ class TranscriptionService extends ChangeNotifier {
     );
   }
 
-  /// Same as [enqueue] but only when the device is not low on battery.
+  bool hasServer(String key) => _coordinator?.hasServer(key) ?? false;
+
+  /// Hands [key] to the account's HairyChat server. Returns true when it was
+  /// taken, by the server or another device.
+  Future<bool> offload(
+    String key,
+    TranscriptionTarget? target, {
+    bool automatic = false,
+  }) async {
+    final coordinator = _coordinator;
+    if (coordinator == null || !coordinator.hasServer(key)) return false;
+    if (_jobs.containsKey(key) || !_offloading.add(key)) return true;
+    _states[key] = const TranscriptionJobState(TranscriptionPhase.queued);
+    notifyListeners();
+    try {
+      return await coordinator.offload(key, target, automatic: automatic);
+    } finally {
+      _offloading.remove(key);
+      _states.remove(key);
+      notifyListeners();
+    }
+  }
+
+  /// Same as [enqueue] but only when the device is not low on battery, and
+  /// after leaving the HairyChat server time to take it.
   Future<bool> enqueueAutomatically({
     required String key,
     required Future<Uint8List> Function() loadAudio,
@@ -279,6 +315,8 @@ class TranscriptionService extends ChangeNotifier {
   }) async {
     if (await load(key) != null) return false;
     if (remoteClaimFor(key) != null) return false;
+    if (await offload(key, target, automatic: true)) return false;
+    if (await load(key) != null) return false;
     if (await conditions.isBatteryConstrained()) return false;
     return enqueue(
       key: key,

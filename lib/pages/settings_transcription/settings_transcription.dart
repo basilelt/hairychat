@@ -82,7 +82,11 @@ class _SettingsTranscriptionState extends State<SettingsTranscription> {
           child: service == null
               ? const Center(child: CircularProgressIndicator.adaptive())
               : ListenableBuilder(
-                  listenable: Listenable.merge([service, service.models]),
+                  listenable: Listenable.merge([
+                    service,
+                    service.models,
+                    TranscriptionProvider.syncHub,
+                  ]),
                   builder: (context, _) => Column(
                     children: [
                       ListTile(
@@ -171,6 +175,16 @@ class _SettingsTranscriptionState extends State<SettingsTranscription> {
                           if (mounted) setState(() {});
                         },
                       ),
+                      if (TranscriptionProvider.syncHub.transcribingServer
+                          case final server?)
+                        ListTile(
+                          leading: const Icon(Icons.dns_outlined),
+                          subtitle: Text(
+                            l10n.transcriptionServerActive(
+                              TranscriptionProvider.syncHub.deviceName(server),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

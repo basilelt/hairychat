@@ -2964,5 +2964,9 @@
             }
         }
     },
-    "spoiler": "Masqué"
+    "spoiler": "Masqué",
+    "transcriptionServerActive": "Votre serveur HairyChat ({device}) transcrit les messages vocaux. Cet appareil ne le fait que si le serveur ne répond pas.",
+    "@transcriptionServerActive": {"type": "String", "placeholders": {"device": {"type": "String"}}},
+    "translationOnServer": "Traduire sur mon serveur HairyChat",
+    "translationOnServerDescription": "Aucun modèle à télécharger sur cet appareil. Le serveur est l'un de vos propres appareils : il lit le message lui-même via votre synchronisation chiffrée de bout en bout."
 }

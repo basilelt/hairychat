@@ -55,7 +55,10 @@ Future<void> startTranscription(
     }
     return;
   }
+  final key = TranscriptionProvider.keyFor(event);
+  if (!again && await service.offload(key, event.transcriptionTarget)) return;
   final config = TranscriptionProvider.config;
+  if (!context.mounted) return;
   if (!service.models.isReady(config.model)) {
     if (!context.mounted) return;
     final result = await showOkCancelAlertDialog(
@@ -68,7 +71,6 @@ Future<void> startTranscription(
     );
     if (result != OkCancelResult.ok) return;
   }
-  final key = TranscriptionProvider.keyFor(event);
   if (again) await service.delete(key);
   await service.downloadAndEnqueue(
     key: key,
