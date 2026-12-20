@@ -11,6 +11,7 @@ import 'package:fluffychat/pages/chat_list/chat_list_item.dart';
 import 'package:fluffychat/pages/chat_list/dummy_chat_list_item.dart';
 import 'package:fluffychat/pages/chat_list/search_title.dart';
 import 'package:fluffychat/pages/chat_list/space_view.dart';
+import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/utils/problem_report/report_trace.dart';
 import 'package:fluffychat/utils/stream_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/public_room_dialog.dart';
@@ -77,6 +78,14 @@ class ChatListViewBody extends StatelessWidget {
               (room) =>
                   !AppSettings.hideRoomsInSpaces.value ||
                   spaceDelegateCandidates[room.id] == null,
+            )
+            .where(
+              (room) =>
+                  filter.isEmpty ||
+                  room
+                      .getLocalizedDisplayname(MatrixLocals(L10n.of(context)))
+                      .toLowerCase()
+                      .contains(filter),
             )
             .toList();
 
@@ -245,7 +254,6 @@ class ChatListViewBody extends StatelessWidget {
                       room,
                       space: space,
                       key: Key('chat_list_item_${room.id}'),
-                      filter: filter,
                       onTap: () => controller.onChatTap(room),
                       onLongPress: (context, [globalPosition]) =>
                           controller.chatContextAction(
