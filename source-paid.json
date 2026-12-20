@@ -1,0 +1,34 @@
+{
+  "name": "HairyChat (paid Apple ID)",
+  "subtitle": "A fork of FluffyChat, the cute Matrix client",
+  "description": "HairyChat with the share and notification extensions, for paid Apple developer accounts.",
+  "iconURL": "https://raw.githubusercontent.com/basilelt/hairychat/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
+  "website": "https://github.com/basilelt/hairychat",
+  "tintColor": "#5625BA",
+  "apps": [
+    {
+      "name": "HairyChat",
+      "bundleIdentifier": "io.github.basilelt.hairychat",
+      "developerName": "basilelt",
+      "subtitle": "Matrix client",
+      "localizedDescription": "HairyChat is a Matrix client forked from FluffyChat. Includes the share and notification extensions; push needs a paid Apple ID and an APNs-enabled push gateway.",
+      "iconURL": "https://raw.githubusercontent.com/basilelt/hairychat/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png",
+      "tintColor": "#5625BA",
+      "screenshotURLs": [],
+      "versions": [
+        {
+          "version": "2.12.0",
+          "buildVersion": "358206",
+          "date": "2026-12-20T17:56:02Z",
+          "downloadURL": "https://github.com/basilelt/hairychat/releases/download/v2.12.0-hairy.6/HairyChat-2.12.0-hairy.6-with-extensions.ipa",
+          "localizedDescription": "HairyChat 2.12.0-hairy.6",
+          "size": 35368597,
+          "minOSVersion": "15.6"
+        }
+      ]
+    }
+  ],
+  "news": [],
+  "identifier": "io.github.basilelt.hairychat.source-paid",
+  "sourceURL": "https://raw.githubusercontent.com/basilelt/hairychat/sidestore/source-paid.json"
+}
