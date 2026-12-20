@@ -10,6 +10,7 @@ import 'package:fluffychat/pages/chat/events/message.dart';
 import 'package:fluffychat/pages/chat_list/chat_list.dart';
 import 'package:fluffychat/pages/chat_list/chat_list_item.dart';
 import 'package:fluffychat/pages/chat_list/navi_rail_item.dart';
+import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
 import 'package:fluffychat/pages/intro/intro_page.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
 import 'package:fluffychat/widgets/matrix.dart';
@@ -47,6 +48,10 @@ void main() {
         addTearDown(widgetTester.view.reset);
       }
       final tester = await widgetTester.startFluffyChatTest();
+      // The magic client id -1 that enterText falls back to is only accepted in
+      // debug builds, so in --profile runs typed text would be dropped silently:
+      widgetTester.testTextInput.register();
+      addTearDown(widgetTester.testTextInput.unregister);
 
       Future<void> settle([int maxFrames = 40]) async {
         for (var i = 0; i < maxFrames; i++) {
@@ -67,6 +72,28 @@ void main() {
             );
           }
           await widgetTester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      Future<void> typeText(Finder finder, String text) async {
+        widgetTester.binding.focusedEditable = null;
+        await widgetTester.enterText(finder, text);
+      }
+
+      Future<void> expectText(Finder finder, String text) async {
+        await widgetTester.pump();
+        final actual = widgetTester
+            .state<EditableTextState>(
+              find.descendant(
+                of: finder,
+                matching: find.byType(EditableText),
+                matchRoot: true,
+              ),
+            )
+            .textEditingValue
+            .text;
+        if (actual != text) {
+          throw StateError('typed "$text" but the field holds "$actual"');
         }
       }
 
@@ -225,10 +252,13 @@ void main() {
 
       ChatListController chatList() =>
           widgetTester.state<ChatListController>(find.byType(ChatList));
+      Finder searchField() => find.byWidgetPredicate(
+        (w) => w is TextField && w.controller == chatList().searchController,
+      );
+
       Future<void> search(String text) async {
-        final c = chatList();
-        c.searchController.text = text;
-        c.onSearchEnter(text);
+        await typeText(searchField(), text);
+        await expectText(searchField(), text);
         await settle();
       }
 
@@ -338,10 +368,11 @@ void main() {
           var text = '';
           for (final ch in 'hello this is a typing test'.split('')) {
             text += ch;
-            await widgetTester.enterText(input, text);
+            await typeText(input, text);
             await widgetTester.pump(const Duration(milliseconds: 60));
           }
-          await widgetTester.enterText(input, '');
+          await expectText(input, text);
+          await typeText(input, '');
           await settle();
         },
         setup: () async {
@@ -353,9 +384,11 @@ void main() {
         'mention_autocomplete',
         () async {
           final input = find.byKey(const Key('chat_input_field'));
-          await widgetTester.enterText(input, '@use');
+          await typeText(input, '@use');
+          await expectText(input, '@use');
           await settle();
-          await widgetTester.enterText(input, '@user00');
+          await typeText(input, '@user00');
+          await expectText(input, '@user00');
           await settle();
         },
         setup: () async {
@@ -367,9 +400,11 @@ void main() {
         'emoji_autocomplete',
         () async {
           final input = find.byKey(const Key('chat_input_field'));
-          await widgetTester.enterText(input, ':smi');
+          await typeText(input, ':smi');
+          await expectText(input, ':smi');
           await settle();
-          await widgetTester.enterText(input, ':pack0');
+          await typeText(input, ':pack0');
+          await expectText(input, ':pack0');
           await settle();
         },
         setup: () async {
@@ -382,7 +417,8 @@ void main() {
         () async {
           final input = find.byKey(const Key('chat_input_field'));
           final text = 'perf message ${DateTime.now().microsecondsSinceEpoch}';
-          await widgetTester.enterText(input, text);
+          await typeText(input, text);
+          await expectText(input, text);
           await settle();
           await widgetTester.tap(
             find.byKey(const Key('send_button')).first,
@@ -499,7 +535,16 @@ void main() {
 
       await scenario('room_search', () async {
         await go('/rooms/${room('Hot 0').id}/search');
-        await widgetTester.enterText(find.byType(TextField).first, 'meeting');
+        final field = find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.controller ==
+                  widgetTester
+                      .state<ChatSearchController>(find.byType(ChatSearchPage))
+                      .searchController,
+        );
+        await typeText(field, 'meeting');
+        await expectText(field, 'meeting');
         await settle(80);
       });
 
