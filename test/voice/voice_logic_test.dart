@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:fluffychat/utils/voice/voice_earpiece.dart';
 import 'package:fluffychat/utils/voice/voice_player_controller.dart';
@@ -216,5 +217,18 @@ void main() {
       expect(audioExtensionFromHeader([]), isNull);
       expect(audioExtensionFromHeader(h('nope')), isNull);
     });
+  });
+
+  test('pcm16Wav writes a 16 kHz mono PCM WAV', () {
+    final wav = pcm16Wav(Float32List.fromList([0, 1, -1, 2]));
+    final b = ByteData.sublistView(wav);
+    expect(wav.length, 44 + 8);
+    expect(audioExtensionFromHeader(wav), 'wav');
+    expect(b.getUint32(24, Endian.little), 16000);
+    expect(b.getUint32(40, Endian.little), 8);
+    expect(
+      [for (var i = 0; i < 4; i++) b.getInt16(44 + i * 2, Endian.little)],
+      [0, 32767, -32767, 32767],
+    );
   });
 }

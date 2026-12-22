@@ -80,7 +80,6 @@ dependencies:
   media_kit_video: ^2.0.1
   mime: ^2.1.0
   native_imaging: ^2.0.0
-  ogg_caf_converter: ^0.4.1
   package_info_plus: ^10.2.2
   particles_network: ^1.9.7
   pasteboard: ^0.6.2

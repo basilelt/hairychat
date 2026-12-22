@@ -8,6 +8,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
@@ -17,10 +18,10 @@ import 'package:fluffychat/utils/voice/voice_prefs.dart';
 import 'package:fluffychat/utils/voice/voice_queue.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:hairy_whisper/hairy_whisper.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mime/mime.dart';
-import 'package:ogg_caf_converter/ogg_caf_converter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:proximity_sensor/proximity_sensor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -280,7 +281,10 @@ class VoicePlayerController with WidgetsBindingObserver {
     final player = _player = _playerFactory();
     try {
       final total = source.path != null
-          ? await player.setFilePath(source.path!)
+          // just_audio's Apple load never completes when AVQueuePlayer drops a failed item.
+          ? await player
+                .setFilePath(source.path!)
+                .timeout(const Duration(seconds: 30))
           : await player.setAudioSource(
               AudioSource.uri(
                 Uri.dataFromBytes(source.bytes!, mimeType: source.mimeType),
@@ -581,17 +585,55 @@ Future<File?> _playableFile(
   }
   final base = raw.path.substring(0, raw.path.length - '.raw'.length);
   final ext = audioExtensionFromHeader(header) ?? extensionFromMime(mime);
-  final convertToCaf = ext == 'ogg';
-  final playable = File('$base.${convertToCaf ? 'caf' : ext ?? 'audio'}');
+  final decodeOgg = ext == 'ogg';
+  final playable = File('$base.${decodeOgg ? 'wav' : ext ?? 'audio'}');
   if (await playable.exists()) return playable;
   if (!create) return null;
-  final partial = '${playable.path}.part';
-  if (convertToCaf) {
-    await OggCafConverter().convertOggToCaf(input: raw.path, output: partial);
+  final partial = File('${playable.path}.part');
+  if (decodeOgg) {
+    final tempDir = raw.parent.path;
+    final bytes = await raw.readAsBytes();
+    final wav = await Isolate.run(
+      () => pcm16Wav(decodeToPcm16kMono(bytes, tempDir: tempDir)),
+    );
+    await partial.writeAsBytes(wav);
   } else {
-    await raw.copy(partial);
+    await raw.copy(partial.path);
   }
-  return File(partial).rename(playable.path);
+  return partial.rename(playable.path);
+}
+
+@visibleForTesting
+Uint8List pcm16Wav(Float32List samples, {int sampleRate = 16000}) {
+  final data = samples.length * 2;
+  final b = ByteData(44 + data);
+  void ascii(int at, String s) {
+    for (var i = 0; i < s.length; i++) {
+      b.setUint8(at + i, s.codeUnitAt(i));
+    }
+  }
+
+  ascii(0, 'RIFF');
+  b.setUint32(4, 36 + data, Endian.little);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  b.setUint32(16, 16, Endian.little);
+  b.setUint16(20, 1, Endian.little);
+  b.setUint16(22, 1, Endian.little);
+  b.setUint32(24, sampleRate, Endian.little);
+  b.setUint32(28, sampleRate * 2, Endian.little);
+  b.setUint16(32, 2, Endian.little);
+  b.setUint16(34, 16, Endian.little);
+  ascii(36, 'data');
+  b.setUint32(40, data, Endian.little);
+  for (var i = 0; i < samples.length; i++) {
+    b.setInt16(
+      44 + i * 2,
+      (samples[i].clamp(-1.0, 1.0) * 32767).round(),
+      Endian.little,
+    );
+  }
+  return b.buffer.asUint8List();
 }
 
 @visibleForTesting
