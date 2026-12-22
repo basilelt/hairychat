@@ -52,7 +52,13 @@ class TwoColumnLayout extends StatelessWidget {
                       clipBehavior: Clip.antiAlias,
                       decoration: const BoxDecoration(),
                       width: width + rail,
-                      child: mainView,
+                      // AppBar and ListTile apply horizontal SafeArea internally.
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeLeft: true,
+                        removeRight: true,
+                        child: mainView,
+                      ),
                     ),
                     MouseRegion(
                       cursor: SystemMouseCursors.resizeColumn,
