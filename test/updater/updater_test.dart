@@ -100,7 +100,8 @@ void main() {
     test('plainNotes strips markdown syntax', () {
       final r = ReleaseInfo.fromJson({
         ...releaseJson(),
-        'body': "## What's Changed\r\n* **Voice** fixes by @someone in [#12](https://example.com/12)\r\n\r\n\r\n\r\n**Full Changelog**: `v1...v2`",
+        'body':
+            "## What's Changed\r\n* **Voice** fixes by @someone in [#12](https://example.com/12)\r\n\r\n\r\n\r\n**Full Changelog**: `v1...v2`",
       })!;
       expect(
         r.plainNotes,
@@ -155,8 +156,9 @@ void main() {
         expect(p.asset!.name, endsWith('linux-${arch.name}.AppImage'));
       }
       expect(
-        plan(const UpdateEnvironment(os: UpdateOs.linux, arch: UpdateArch.x64))
-            .kind,
+        plan(
+          const UpdateEnvironment(os: UpdateOs.linux, arch: UpdateArch.x64),
+        ).kind,
         UpdateKind.releasePage,
       );
     });
