@@ -194,10 +194,25 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           app=$(find build/ios/iphoneos -maxdepth 1 -name "*.app" | head -n1)
+          # SideStore registers app groups and push only for entitlements it finds in the
+          # binaries; an unsigned build has none, so the keychain fails with -34018.
+          sign() {
+            codesign --force --sign - --timestamp=none --entitlements "$2" "$1"
+          }
           pack() {
             rm -rf Payload && mkdir Payload
             cp -R "$app" Payload/
-            if [ "$1" = strip ]; then rm -rf Payload/*.app/PlugIns; fi
+            ents=$RUNNER_TEMP/Runner.entitlements
+            cp ios/Runner/Runner.entitlements "$ents"
+            if [ "$1" = strip ]; then
+              rm -rf Payload/*.app/PlugIns
+              /usr/libexec/PlistBuddy -c "Delete :aps-environment" "$ents"
+            else
+              sign "Payload/Runner.app/PlugIns/FluffyChat Share.appex" "ios/FluffyChat Share/FluffyChat Share.entitlements"
+              sign "Payload/Runner.app/PlugIns/Notification Service Extension.appex" "ios/Notification Service Extension/Notification Service Extension.entitlements"
+            fi
+            sign Payload/Runner.app "$ents"
+            codesign -d --entitlements - Payload/Runner.app
             zip -qry "$2" Payload
             rm -rf Payload
           }

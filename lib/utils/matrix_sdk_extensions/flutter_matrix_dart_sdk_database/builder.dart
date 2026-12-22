@@ -54,11 +54,14 @@ Future<DatabaseApi> flutterMatrixSdkDatabaseBuilder(String clientName) async {
 Future<Directory?> getFileStorageLocation() async {
   try {
     late final Directory temporaryDirectory;
-    if (PlatformInfos.isIOS) {
-      final containerPath = await PathProviderFoundation().getContainerPath(
-        appGroupIdentifier: Apns.appGroup,
-      );
-      temporaryDirectory = Directory(containerPath!);
+    final appGroup = Apns.appGroup;
+    final containerPath = PlatformInfos.isIOS && appGroup != null
+        ? await PathProviderFoundation().getContainerPath(
+            appGroupIdentifier: appGroup,
+          )
+        : null;
+    if (containerPath != null) {
+      temporaryDirectory = Directory(containerPath);
     } else if (PlatformInfos.isLinux) {
       temporaryDirectory = await getApplicationCacheDirectory();
     } else {
@@ -153,9 +156,12 @@ Future<MatrixSdkDatabase> _constructDatabase(String clientName) async {
 
 Future<String> getDatabaseDirectory() async {
   if (PlatformInfos.isIOS) {
-    final containerPath = await PathProviderFoundation().getContainerPath(
-      appGroupIdentifier: Apns.appGroup,
-    );
+    final appGroup = Apns.appGroup;
+    final containerPath = appGroup == null
+        ? null
+        : await PathProviderFoundation().getContainerPath(
+            appGroupIdentifier: appGroup,
+          );
     if (containerPath == null) {
       Logs().w('No container path found for iOS app!');
       return (await getLibraryDirectory()).path;

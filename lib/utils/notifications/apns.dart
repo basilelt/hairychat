@@ -19,10 +19,11 @@ abstract class Apns {
 
   /// The app group the provisioning profile grants. A re-signer such as
   /// SideStore can rename it. Read from the file so it also works in the
-  /// background engine that handles notification actions.
-  static final String appGroup = _readAppGroup();
+  /// background engine that handles notification actions. Null when the
+  /// profile grants no app group, so callers use the app's own storage.
+  static final String? appGroup = _readAppGroup();
 
-  static String _readAppGroup() {
+  static String? _readAppGroup() {
     if (!PlatformInfos.isIOS) return defaultAppGroup;
     try {
       final profile = latin1.decode(
@@ -38,9 +39,8 @@ abstract class Apns {
         dotAll: true,
       ).firstMatch(profile)?.group(1);
       return RegExp(
-            '<string>(${RegExp.escape(defaultAppGroup)}[^<]*)</string>',
-          ).firstMatch(groups ?? '')?.group(1) ??
-          defaultAppGroup;
+        '<string>(${RegExp.escape(defaultAppGroup)}[^<]*)</string>',
+      ).firstMatch(groups ?? '')?.group(1);
     } catch (e, s) {
       Logs().w(
         'Unable to read the app group from the provisioning profile',
