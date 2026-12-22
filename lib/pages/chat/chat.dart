@@ -862,17 +862,21 @@ class ChatController extends State<ChatPageWithRoom>
   }
 
   Future<void> _showSendFileDialog(List<XFile> files) async {
+    final outerContext = context;
+    final threadRootEventId = activeThreadId;
+    final threadLastEventId = this.threadLastEventId;
+    final inReplyTo = replyEvent;
     final sent = await showScaffoldDialog<bool>(
-      context: context,
+      context: outerContext,
       maxWidth: 720,
       maxHeight: 900,
       builder: (c) => SendFileDialog(
         files: files,
         room: room,
-        outerContext: context,
-        threadRootEventId: activeThreadId,
+        outerContext: outerContext,
+        threadRootEventId: threadRootEventId,
         threadLastEventId: threadLastEventId,
-        inReplyTo: replyEvent,
+        inReplyTo: inReplyTo,
       ),
     );
     if (sent == true && mounted) clearReplyEvent();

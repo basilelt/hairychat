@@ -199,12 +199,10 @@ class SendFileDialogState extends State<SendFileDialog> {
 
   Future<void> _send() async {
     final l10n = L10n.of(context);
-    final scaffoldMessenger = ScaffoldMessenger.of(widget.outerContext);
+    final outer = widget.outerContext.mounted ? widget.outerContext : context;
+    final scaffoldMessenger = ScaffoldMessenger.of(outer);
 
-    final proceed = await showTrustUserInRoomDialog(
-      widget.outerContext,
-      widget.room,
-    );
+    final proceed = await showTrustUserInRoomDialog(outer, widget.room);
     if (!context.mounted || !proceed) return;
 
     if (ForegroundServices.platformSupported) {
