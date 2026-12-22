@@ -23,9 +23,11 @@ dependencies:
   chewie: ^1.18.1
   collection: ^1.18.0
   connectivity_plus: ^7.3.1
+  cronet_http: ^1.10.3
   crop_image: ^1.0.17
   cross_file: ^0.3.5
   crypto: ^3.0.7
+  cupertino_http: ^3.3.0
   cupertino_ui: ^1.1.8
   desktop_drop: ^0.8.4
   device_info_plus: ^13.3.0
@@ -42,7 +44,7 @@ dependencies:
       ref: 77d5fa7b56ea33c8f2f961999a547bb9b1f7dbe4
   flutter_foreground_task: ^11.0.3
   flutter_linkify: ^6.0.0
-  flutter_local_notifications: ^23.0.4
+  flutter_local_notifications: ^23.2.0
   flutter_localizations:
     sdk: flutter
   flutter_map: ^8.4.0
@@ -70,7 +72,7 @@ dependencies:
   latlong2: ^0.10.1
   light_compressor_v2: ^1.15.0
   livekit_client: ^2.13.2
-  local_auth: ^3.0.3
+  local_auth: ^3.0.4
   lottie: ^3.8.2
   managed_configurations: ^1.2.0
   material_ui: 1.14.0
@@ -85,7 +87,7 @@ dependencies:
   pasteboard: ^0.6.2
   path: ^1.9.0
   path_provider: ^2.1.6
-  path_provider_foundation: ^2.6.0
+  path_provider_foundation: ^2.6.1
   pretty_qr_code: ^3.6.0
   provider: ^6.1.6
   proximity_sensor: ^1.3.8
