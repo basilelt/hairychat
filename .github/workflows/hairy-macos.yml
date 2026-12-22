@@ -65,6 +65,7 @@ jobs:
           echo "Architectures: $(lipo -archs "$exe")"
           find "$app" -type f \( -name "*.dylib" -o -perm -u+x \) -exec sh -c 'f=$(file -b "$1"); case "$f" in *Mach-O*) echo "$1: $(lipo -archs "$1" 2>/dev/null)";; esac' _ {} \; | sed "s#$app/##"
           ls "$app"/Contents/Resources/*.icns
+          test -x "$app/Contents/Helpers/HairyUpdater.app/Contents/MacOS/HairyUpdater"
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dvv "$app" 2>&1 | grep -E "Signature|Identifier"
           codesign -d --entitlements - "$app" 2>/dev/null || true

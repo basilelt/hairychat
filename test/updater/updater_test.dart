@@ -100,8 +100,7 @@ void main() {
     test('plainNotes strips markdown syntax', () {
       final r = ReleaseInfo.fromJson({
         ...releaseJson(),
-        'body':
-            "## What's Changed\r\n* **Voice** fixes by @someone in [#12](https://example.com/12)\r\n\r\n\r\n\r\n**Full Changelog**: `v1...v2`",
+        'body': "## What's Changed\r\n* **Voice** fixes by @someone in [#12](https://example.com/12)\r\n\r\n\r\n\r\n**Full Changelog**: `v1...v2`",
       })!;
       expect(
         r.plainNotes,
@@ -156,9 +155,8 @@ void main() {
         expect(p.asset!.name, endsWith('linux-${arch.name}.AppImage'));
       }
       expect(
-        plan(
-          const UpdateEnvironment(os: UpdateOs.linux, arch: UpdateArch.x64),
-        ).kind,
+        plan(const UpdateEnvironment(os: UpdateOs.linux, arch: UpdateArch.x64))
+            .kind,
         UpdateKind.releasePage,
       );
     });
@@ -463,43 +461,52 @@ void main() {
     });
   }, skip: Platform.isWindows);
 
-  group('macos swap script', () {
+  group('macos updater helper', () {
     test('replaces the bundle, strips quarantine and relaunches', () async {
       final tmp = await Directory.systemTemp.createTemp('hairy-swap');
       addTearDown(() => tmp.delete(recursive: true));
       final bin = Directory('${tmp.path}/bin')..createSync();
       for (final (name, body) in [
-        ('ditto', 'cp -a "\$1" "\$2"'),
+        ('plutil', 'echo io.example.app'),
         ('xattr', 'echo "xattr \$*" >> "${tmp.path}/log"'),
         ('open', 'echo "open \$*" >> "${tmp.path}/log"'),
       ]) {
-        File('${bin.path}/$name')
-          ..writeAsStringSync('#!/bin/sh\n$body\n')
-          ..createSync();
+        File('${bin.path}/$name').writeAsStringSync('#!/bin/sh\n$body\n');
         await Process.run('chmod', ['+x', '${bin.path}/$name']);
       }
-      Directory('${tmp.path}/new/Contents').createSync(recursive: true);
-      File('${tmp.path}/new/Contents/v').writeAsStringSync('new');
+      final helper = File(
+        '${tmp.path}/Run.app/Contents/Helpers/HairyUpdater.app/Contents/MacOS/HairyUpdater',
+      )..createSync(recursive: true);
+      File('macos/HairyUpdater/HairyUpdater').copySync(helper.path);
+      final data = Directory(
+        '${tmp.path}/home/Library/Containers/io.example.app/Data',
+      )..createSync(recursive: true);
+      Directory('${data.path}/new/Contents').createSync(recursive: true);
+      File('${data.path}/new/Contents/v').writeAsStringSync('new');
       Directory('${tmp.path}/Apps/H.app/Contents').createSync(recursive: true);
       File('${tmp.path}/Apps/H.app/Contents/v').writeAsStringSync('old');
-      final script = File('${tmp.path}/swap.sh')
-        ..writeAsStringSync(UpdateInstaller.macosSwapScript);
+      final job = File('${data.path}/hairychat-update.job')
+        ..writeAsStringSync(
+          '99999999\n${data.path}/new\n${tmp.path}/Apps/H.app\n',
+        );
       final r = await Process.run(
         '/bin/sh',
-        [script.path, '99999999', '${tmp.path}/new', '${tmp.path}/Apps/H.app'],
-        environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}'},
+        [helper.path],
+        environment: {
+          'HOME': '${tmp.path}/home',
+          'PATH': '${bin.path}:${Platform.environment['PATH']}',
+        },
       );
-      expect(r.exitCode, 0, reason: '${r.stderr}');
+      final updateLog = File('${data.path}/hairychat-update.log');
+      expect(r.exitCode, 0, reason: updateLog.readAsStringSync());
       expect(
         File('${tmp.path}/Apps/H.app/Contents/v').readAsStringSync(),
         'new',
       );
       expect(Directory('${tmp.path}/Apps').listSync().length, 1);
+      expect(job.existsSync(), isFalse);
       final log = File('${tmp.path}/log').readAsStringSync();
-      expect(
-        log,
-        contains('xattr -dr com.apple.quarantine ${tmp.path}/Apps/H.app'),
-      );
+      expect(log, contains('xattr -dr com.apple.quarantine ${data.path}/new'));
       expect(log, contains('open ${tmp.path}/Apps/H.app'));
     });
   }, skip: Platform.isWindows);

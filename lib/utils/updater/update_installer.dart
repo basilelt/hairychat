@@ -106,7 +106,10 @@ class UpdateInstaller {
           os: UpdateOs.macos,
           arch: arch,
           macosBundlePath: bundle,
-          macosBundleWritable: bundle != null && _canWrite(p.dirname(bundle)),
+          macosBundleWritable:
+              bundle != null &&
+              _canWrite(p.dirname(bundle)) &&
+              Directory(macosHelperPath).existsSync(),
         ),
         true,
       );
@@ -124,6 +127,15 @@ class UpdateInstaller {
       return false;
     }
   }
+
+  /// Unsandboxed helper in the running bundle that performs the swap: a
+  /// child process would inherit the App Sandbox, which forbids writing into
+  /// app bundles and clearing quarantine.
+  static String get macosHelperPath => p.join(
+    p.dirname(p.dirname(Platform.resolvedExecutable)),
+    'Helpers',
+    'HairyUpdater.app',
+  );
 
   /// Resolves the .app to replace. Homebrew and translocated copies run from a
   /// path that is not the installed bundle, so those map to the Applications
@@ -324,39 +336,17 @@ class UpdateInstaller {
     if (await plist('CFBundleShortVersionString') != release.version.core) {
       throw const UpdateException('Bundle version mismatch');
     }
-    final script = File(p.join(dir.path, 'swap.sh'));
-    await script.writeAsString(macosSwapScript);
-    await Process.start('/bin/sh', [
-      script.path,
-      '$pid',
-      app,
-      dest,
-    ], mode: ProcessStartMode.detached);
+    await File(macosUpdateJobPath).writeAsString('$pid\n$app\n$dest\n');
+    final open = await Process.run('/usr/bin/open', ['-n', macosHelperPath]);
+    if (open.exitCode != 0) {
+      throw UpdateException('Could not start the updater: ${open.stderr}');
+    }
     return InstallResult.macosSwapScheduled;
   }
 
-  @visibleForTesting
-  static const macosSwapScript = r'''#!/bin/sh
-pid="$1"; new="$2"; dest="$3"
-n=0
-while kill -0 "$pid" 2>/dev/null; do
-  n=$((n + 1))
-  [ "$n" -gt 200 ] && exit 1
-  sleep 0.3
-done
-sleep 1
-old="$dest.old.$$"
-if mv "$dest" "$old"; then
-  if ditto "$new" "$dest"; then
-    rm -rf "$old"
-  else
-    rm -rf "$dest"
-    mv "$old" "$dest"
-  fi
-fi
-xattr -dr com.apple.quarantine "$dest" 2>/dev/null
-open "$dest"
-''';
+  /// Sandboxed, HOME is the app container, where the helper looks for it.
+  static String get macosUpdateJobPath =>
+      p.join(Platform.environment['HOME']!, 'hairychat-update.job');
 }
 
 @visibleForTesting
