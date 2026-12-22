@@ -1,0 +1,35 @@
+#!/bin/sh
+# Launched through LaunchServices so it runs outside HairyChat's App Sandbox,
+# which blocks writing into app bundles and clearing quarantine. LaunchServices
+# drops arguments from sandboxed callers, so the request comes as a job file in
+# HairyChat's container.
+app=$(cd "$(dirname "$0")/../../../../.." && pwd)
+id=$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")
+for job in "$HOME/Library/Containers/$id/Data/hairychat-update.job" "$HOME/hairychat-update.job"; do
+  [ -f "$job" ] && break
+done
+[ -f "$job" ] || exit 1
+exec >>"$(dirname "$job")/hairychat-update.log" 2>&1
+{ read -r pid; read -r new; read -r dest; } <"$job"
+rm -f "$job"
+echo "$(date) update $dest from $new"
+case "$dest" in *.app) ;; *) echo "refusing $dest"; exit 1 ;; esac
+[ -d "$new" ] || { echo "missing $new"; exit 1; }
+n=0
+while kill -0 "$pid" 2>/dev/null; do
+  n=$((n + 1))
+  [ "$n" -gt 200 ] && exit 1
+  sleep 0.3
+done
+sleep 1
+xattr -dr com.apple.quarantine "$new"
+old="$dest.old.$$"
+if mv "$dest" "$old"; then
+  if mv "$new" "$dest"; then
+    rm -rf "$old"
+  else
+    rm -rf "$dest"
+    mv "$old" "$dest"
+  fi
+fi
+open "$dest"
