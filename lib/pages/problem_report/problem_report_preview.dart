@@ -147,24 +147,9 @@ class _ProblemReportPreviewState extends State<ProblemReportPreview> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Card(
-                  key: const ValueKey('report-privacy-note'),
-                  color: theme.colorScheme.secondaryContainer,
-                  margin: const EdgeInsets.all(16),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.privacy_tip_outlined),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(l10n.hairyReportPrivacy)),
-                      ],
-                    ),
-                  ),
-                ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  key: const ValueKey('report-preview'),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: TextField(
                     controller: _title,
                     onChanged: (v) => report.title = v,

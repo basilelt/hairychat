@@ -218,10 +218,7 @@ void main() {
     await until(
       t,
       'preview',
-      () => find
-          .byKey(const ValueKey('report-privacy-note'))
-          .evaluate()
-          .isNotEmpty,
+      () => find.byKey(const ValueKey('report-preview')).evaluate().isNotEmpty,
     );
     await pumpFor(t, const Duration(seconds: 1));
     expect(LagRecorder.instance.isRecording, isFalse);

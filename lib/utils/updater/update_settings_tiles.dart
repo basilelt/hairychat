@@ -25,7 +25,6 @@ class _UpdateSettingsTilesState extends State<UpdateSettingsTiles> {
         SwitchListTile.adaptive(
           secondary: const Icon(Icons.system_update_outlined),
           title: Text(l10n.hairyUpdateAutoCheck),
-          subtitle: Text(l10n.hairyUpdateAutoCheckInfo),
           value: AppSettings.checkForUpdates.value,
           onChanged: (value) async {
             await AppSettings.checkForUpdates.setItem(value);
