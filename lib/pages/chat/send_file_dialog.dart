@@ -55,7 +55,7 @@ class SendFileDialog extends StatefulWidget {
 }
 
 class SendFileDialogState extends State<SendFileDialog> {
-  bool compress = true;
+  bool compress = !AppSettings.sendMediaInHd.value;
   bool spoiler = false;
 
   /// Images smaller than 20kb don't need compression.

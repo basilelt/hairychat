@@ -3104,6 +3104,8 @@
             }
         }
     },
+    "sendMediaInHd": "Send media in HD by default",
+    "sendMediaInHdDescription": "Send images and videos in original quality. You can still switch per upload with the HD button.",
     "fitDiscordLimit": "Fit files to Discord's free limit",
     "fitDiscordLimitDescription": "Re-encode images and videos above the target size before sending, so rooms bridged to Discord accept them.",
     "fitTargetSize": "Target size",
