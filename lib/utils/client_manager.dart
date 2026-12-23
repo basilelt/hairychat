@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/account_window.dart';
 import 'package:fluffychat/utils/custom_http_client.dart';
 import 'package:fluffychat/utils/custom_image_resizer.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
@@ -42,7 +43,10 @@ abstract class ClientManager {
       await store.setStringList(clientNamespace, clientNames.toList());
     }
     final clients = await Future.wait(
-      clientNames.map((name) => createClient(name, store)),
+      (await _ownedClientNames(
+        clientNames,
+        store,
+      )).map((name) => createClient(name, store)),
     );
     if (initialize) {
       await Future.wait(
@@ -73,16 +77,42 @@ abstract class ClientManager {
         );
         clientNames.remove(client.clientName);
         clients.remove(client);
+        await AccountWindow.unlock(client.clientName);
       }
       await store.setStringList(clientNamespace, clientNames.toList());
     }
     return clients;
   }
 
+  /// Takes the account lock of every client this process should run. An
+  /// account window runs only its own client; the main window skips the
+  /// accounts that live in their own window, unless that would leave it empty.
+  static Future<List<String>> _ownedClientNames(
+    Set<String> clientNames,
+    SharedPreferences store,
+  ) async {
+    final only = AccountWindow.clientName;
+    if (only != null) {
+      if (!clientNames.contains(only) || !await AccountWindow.tryLock(only)) {
+        return [];
+      }
+      return [only];
+    }
+    final detached = AccountWindow.detached(store);
+    var candidates = clientNames.where((n) => !detached.containsKey(n));
+    if (candidates.isEmpty) candidates = clientNames;
+    final owned = <String>[];
+    for (final name in candidates) {
+      if (await AccountWindow.tryLock(name)) owned.add(name);
+    }
+    return owned;
+  }
+
   static Future<void> addClientNameToStore(
     String clientName,
     SharedPreferences store,
   ) async {
+    if (AccountWindow.isSupported) await store.reload();
     final clientNamesList = store.getStringList(clientNamespace) ?? [];
     clientNamesList.add(clientName);
     await store.setStringList(clientNamespace, clientNamesList);
@@ -92,6 +122,7 @@ abstract class ClientManager {
     String clientName,
     SharedPreferences store,
   ) async {
+    if (AccountWindow.isSupported) await store.reload();
     final clientNamesList = store.getStringList(clientNamespace) ?? [];
     clientNamesList.remove(clientName);
     await store.setStringList(clientNamespace, clientNamesList);

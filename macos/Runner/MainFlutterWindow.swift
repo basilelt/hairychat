@@ -3,12 +3,25 @@ import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   override func awakeFromNib() {
-    let flutterViewController = FlutterViewController()
+    // An account window gets its account and title as launch arguments.
+    let accountArguments = CommandLine.arguments.dropFirst().filter {
+      $0.hasPrefix("--account=") || $0.hasPrefix("--title=")
+    }
+    let project = FlutterDartProject()
+    project.dartEntrypointArguments = Array(accountArguments)
+    let flutterViewController = FlutterViewController(project: project)
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
     self.minSize = NSSize(width: 480, height: 560)
-    self.setFrameAutosaveName("HairyChatMainWindow")
+    if let account = accountArguments.first(where: { $0.hasPrefix("--account=") }) {
+      self.setFrameAutosaveName("HairyChatAccountWindow-\(account.dropFirst(10))")
+      if let title = accountArguments.first(where: { $0.hasPrefix("--title=") }) {
+        self.title = "HairyChat - \(title.dropFirst(8))"
+      }
+    } else {
+      self.setFrameAutosaveName("HairyChatMainWindow")
+    }
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
@@ -30,6 +43,9 @@ class MainFlutterWindow: NSWindow {
           result(nil)
         case "showWindow":
           delegate.showMainWindow()
+          result(nil)
+        case "openAccountWindow":
+          delegate.openAccountWindow(arguments: call.arguments as? [String] ?? [])
           result(nil)
         default:
           result(FlutterMethodNotImplemented)

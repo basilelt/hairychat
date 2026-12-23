@@ -5,18 +5,22 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/account_window.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/hairy_stickers/sticker_service.dart';
 import 'package:fluffychat/utils/init_with_restore.dart';
 import 'package:fluffychat/utils/macos_desktop.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
+import 'package:fluffychat/utils/notifications/apns.dart';
 import 'package:fluffychat/utils/notifications/background_push.dart';
 import 'package:fluffychat/utils/notifications/cancel_notifications_on_sync.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
+import 'package:fluffychat/utils/notifications/push_helper.dart';
 import 'package:fluffychat/utils/notifications/show_local_notification.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/utils/space_mute/space_mute_service.dart';
@@ -164,6 +168,8 @@ class MatrixState extends State<Matrix> {
                   store,
                 );
                 _registerSubs(_loginClientCandidate!.clientName);
+                backgroundPush?.setupPushForClient(_loginClientCandidate!);
+                _syncPushAccounts();
                 setActiveClient(_loginClientCandidate);
                 _loginClientCandidate = null;
                 FluffyChatApp.router.go('/backup');
@@ -268,8 +274,20 @@ class MatrixState extends State<Matrix> {
 
           _cancelSubs(c.clientName);
           widget.clients.remove(c);
-          ClientManager.removeClientNameFromStore(c.clientName, store);
+          final removed = ClientManager.removeClientNameFromStore(
+            c.clientName,
+            store,
+          );
           InitWithRestoreExtension.deleteSessionBackup(name);
+          AccountWindow.unlock(name);
+          clearUnreadBadge(name);
+          _syncPushAccounts();
+
+          // An account window shows nothing but its account:
+          if (AccountWindow.isAccountWindow) {
+            removed.whenComplete(() => exit(0));
+            return;
+          }
 
           if (loggedInWithMultipleClients) {
             final snackbarContext =
@@ -331,6 +349,117 @@ class MatrixState extends State<Matrix> {
     onNotification.remove(name);
     onReceipts[name]?.cancel();
     onReceipts.remove(name);
+    onUiaRequest[name]?.cancel();
+    onUiaRequest.remove(name);
+  }
+
+  bool get canOpenAccountWindows =>
+      AccountWindow.isSupported &&
+      !AccountWindow.isAccountWindow &&
+      widget.clients.length > 1;
+
+  /// Accounts living in their own window, as client name to Matrix ID.
+  Map<String, String> get accountsInOtherWindows =>
+      AccountWindow.detached(store)
+        ..removeWhere((name, _) => getClientByName(name) != null);
+
+  final _windowOpenedAt = <String, DateTime>{};
+  Timer? _otherWindowsWatcher;
+  bool _adoptingWindows = false;
+
+  /// Moves [c] out of this window into a process of its own.
+  Future<void> openInNewWindow(Client c) async {
+    if (!canOpenAccountWindows || !widget.clients.contains(c)) return;
+    final name = c.clientName;
+    final userId = c.userID ?? name;
+    if (client == c) {
+      setActiveClient(widget.clients.firstWhere((other) => other != c));
+    }
+    widget.clients.remove(c);
+    _cancelSubs(name);
+    SpaceMuteService.detach(c);
+    HairyStickerService.detach(c);
+    await TranscriptionProvider.release(name, c.userID);
+    await c.dispose();
+    c.httpClient.close();
+    await AccountWindow.unlock(name);
+    await AccountWindow.setDetached(store, name, userId);
+    await _openAccountWindow(name, userId);
+  }
+
+  void _watchOtherWindows() => _otherWindowsWatcher ??= Timer.periodic(
+    const Duration(seconds: 5),
+    (_) => _adoptClosedWindows(),
+  );
+
+  Future<void> _openAccountWindow(String name, String userId) async {
+    _windowOpenedAt[name] = DateTime.now();
+    try {
+      await AccountWindow.open(name, userId);
+    } catch (e, s) {
+      Logs().e('Unable to open a window for $userId', e, s);
+    }
+    _watchOtherWindows();
+  }
+
+  /// Reopens the windows of accounts that were in their own window last time.
+  Future<void> _restoreAccountWindows() async {
+    if (!AccountWindow.isSupported || AccountWindow.isAccountWindow) return;
+    final known = store.getStringList(ClientManager.clientNamespace) ?? [];
+    for (final MapEntry(key: name, value: userId) in AccountWindow.detached(
+      store,
+    ).entries) {
+      if (getClientByName(name) != null || !known.contains(name)) {
+        await AccountWindow.setDetached(store, name, null);
+      } else if (await AccountWindow.tryLock(name)) {
+        await AccountWindow.unlock(name);
+        await _openAccountWindow(name, userId);
+      } else {
+        _watchOtherWindows();
+      }
+    }
+  }
+
+  /// Takes back the accounts whose window was closed.
+  Future<void> _adoptClosedWindows() async {
+    if (_adoptingWindows) return;
+    _adoptingWindows = true;
+    try {
+      await store.reload();
+      final known = store.getStringList(ClientManager.clientNamespace) ?? [];
+      for (final name in AccountWindow.detached(store).keys) {
+        if (getClientByName(name) != null) continue;
+        final openedAt = _windowOpenedAt[name];
+        if (openedAt != null &&
+            DateTime.now().difference(openedAt) < const Duration(seconds: 30)) {
+          continue;
+        }
+        if (!await AccountWindow.tryLock(name)) continue;
+        await AccountWindow.setDetached(store, name, null);
+        if (!known.contains(name)) {
+          await AccountWindow.unlock(name);
+          continue;
+        }
+        final c = await ClientManager.createClient(name, store);
+        await c.initWithRestore();
+        if (!c.isLogged()) {
+          await c.dispose();
+          await AccountWindow.unlock(name);
+          continue;
+        }
+        widget.clients.add(c);
+        _registerSubs(name);
+        Logs().i('Account ${c.userID} is back in the main window');
+      }
+      if (AccountWindow.detached(store).isEmpty) {
+        _otherWindowsWatcher?.cancel();
+        _otherWindowsWatcher = null;
+      }
+    } catch (e, s) {
+      Logs().e('Unable to take back accounts from closed windows', e, s);
+    } finally {
+      _adoptingWindows = false;
+    }
   }
 
   Future<void> initMatrix() async {
@@ -416,6 +545,15 @@ class MatrixState extends State<Matrix> {
     for (final c in widget.clients) {
       _registerSubs(c.clientName);
     }
+    _syncPushAccounts();
+    await _restoreAccountWindows();
+  }
+
+  void _syncPushAccounts() {
+    if (!PlatformInfos.isIOS) return;
+    Apns.setAccounts(
+      widget.clients.map((c) => c.clientName).toList(),
+    ).catchError((e, s) => Logs().w('Unable to share the account list', e, s));
   }
 
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -440,6 +578,7 @@ class MatrixState extends State<Matrix> {
   @override
   void dispose() {
     _listener?.dispose();
+    _otherWindowsWatcher?.cancel();
 
     for (final sub in onRoomKeyRequestSub.values) {
       sub.cancel();

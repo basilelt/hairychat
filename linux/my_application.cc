@@ -14,6 +14,13 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+static const gchar* find_argument(char** arguments, const gchar* prefix) {
+  for (char** arg = arguments; arg != nullptr && *arg != nullptr; arg++) {
+    if (g_str_has_prefix(*arg, prefix)) return *arg + strlen(prefix);
+  }
+  return nullptr;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -55,14 +62,19 @@ static void my_application_activate(GApplication* application) {
     }
   }
 #endif
+  const gchar* account_title =
+      find_argument(self->dart_entrypoint_arguments, "--title=");
+  g_autofree gchar* title =
+      account_title != nullptr ? g_strdup_printf("HairyChat - %s", account_title)
+                               : g_strdup("HairyChat");
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "HairyChat");
+    gtk_header_bar_set_title(header_bar, title);
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "HairyChat");
+    gtk_window_set_title(window, title);
   }
 
   gtk_window_set_default_size(window, 864, 720);
@@ -85,6 +97,11 @@ static gboolean my_application_local_command_line(GApplication* application, gch
   MyApplication* self = MY_APPLICATION(application);
   // Strip out the first argument as it is the binary name.
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
+
+  // An account window is a process of its own next to the main window.
+  if (find_argument(self->dart_entrypoint_arguments, "--account=") != nullptr) {
+    g_application_set_flags(application, G_APPLICATION_NON_UNIQUE);
+  }
 
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {

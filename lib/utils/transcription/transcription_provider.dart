@@ -187,10 +187,15 @@ class TranscriptionProvider {
         });
   }
 
-  static Future<void> detach(String clientName, String? userId) async {
+  /// Stops working for a client that is still logged in, keeping its data.
+  static Future<void> release(String clientName, String? userId) async {
     await _subs.remove(clientName)?.cancel();
     _clients.remove(clientName);
     await _stopSync(userId);
+  }
+
+  static Future<void> detach(String clientName, String? userId) async {
+    await release(clientName, userId);
     if (kIsWeb) return;
     final service = await ensure();
     await service?.deleteWithPrefix(keyPrefix(userId));

@@ -64,6 +64,17 @@ import Flutter
         center.removeDeliveredNotifications(withIdentifiers: ids)
         DispatchQueue.main.async { result(ids.count) }
       }
+    case "setUnread":
+      guard let args = call.arguments as? [String: Any],
+        let clientName = args["clientName"] as? String
+      else {
+        result(nil)
+        return
+      }
+      result(PushAccounts.setUnread(args["unread"] as? Int, for: clientName))
+    case "setAccounts":
+      PushAccounts.defaults?.set(call.arguments as? [String] ?? [], forKey: PushAccounts.accountsKey)
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -128,5 +139,34 @@ enum ProvisioningProfile {
       ) as? [String: Any]
     else { return nil }
     return plist["Entitlements"] as? [String: Any]
+  }
+}
+
+/// Per-account unread counts, shared with the notification service extension,
+/// which keeps the same keys: the app badge is their sum.
+enum PushAccounts {
+  static let accountsKey = "hairychat.accounts"
+  static let unreadPrefix = "hairychat.unread."
+
+  static var defaults: UserDefaults? {
+    let fallback = "group.io.github.basilelt.hairychat"
+    let groups = ProvisioningProfile.entitlements()?["com.apple.security.application-groups"] as? [String]
+    return UserDefaults(suiteName: groups?.first { $0.hasPrefix(fallback) } ?? fallback)
+  }
+
+  static func setUnread(_ unread: Int?, for clientName: String) -> Int {
+    guard let defaults = defaults else { return unread ?? 0 }
+    if let unread = unread {
+      defaults.set(unread, forKey: unreadPrefix + clientName)
+    } else {
+      defaults.removeObject(forKey: unreadPrefix + clientName)
+    }
+    let accounts = defaults.stringArray(forKey: accountsKey)
+    return defaults.dictionaryRepresentation().reduce(0) { sum, entry in
+      guard entry.key.hasPrefix(unreadPrefix), let count = entry.value as? Int else { return sum }
+      let name = String(entry.key.dropFirst(unreadPrefix.count))
+      if let accounts = accounts, !accounts.isEmpty, !accounts.contains(name) { return sum }
+      return sum + count
+    }
   }
 }

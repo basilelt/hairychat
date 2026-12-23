@@ -41,8 +41,17 @@ class NotificationService: UNNotificationServiceExtension {
         }
         // Sygnal's event_id_only APNs payload
         unread = unread ?? bestAttemptContent.userInfo["unread_count"] as? Int
+
+        // Fetch the client_name, from FluffyGate's devices or the pusher's default_payload (Sygnal):
+        let devices = (bestAttemptContent.userInfo["devices"] as? String).flatMap {
+            try? JSONDecoder().decode([NotificationDevice].self, from: Data($0.utf8))
+        }
+        let pushClientName = devices?.first?.data.client_name
+            ?? bestAttemptContent.userInfo["client_name"] as? String
+
         if let unread = unread {
-            bestAttemptContent.badge = NSNumber(integerLiteral: unread)
+            let total = pushClientName.map { PushAccounts.setUnread(unread, for: $0) } ?? unread
+            bestAttemptContent.badge = NSNumber(integerLiteral: total)
         }
 
         // Check if notification contains room ID and event ID:
@@ -68,14 +77,7 @@ class NotificationService: UNNotificationServiceExtension {
             comment: "Default notification title"
         )
 
-        // Fetch the client_name, from FluffyGate's devices or the pusher's default_payload (Sygnal):
-        let devices = (bestAttemptContent.userInfo["devices"] as? String).flatMap {
-            try? JSONDecoder().decode([NotificationDevice].self, from: Data($0.utf8))
-        }
-        guard
-            let clientName = devices?.first?.data.client_name
-                ?? bestAttemptContent.userInfo["client_name"] as? String
-        else {
+        guard let clientName = pushClientName else {
             bestAttemptContent.userInfo["error"] = "No client_name found in Push Notification!"
             contentHandler(bestAttemptContent)
             return
@@ -164,6 +166,9 @@ class NotificationService: UNNotificationServiceExtension {
         Task {
             do {
                 let client = try await getMatrixClient(clientName: clientName)
+                if PushAccounts.hasSeveral {
+                    bestAttemptContent.subtitle = client.userId
+                }
                 var eventData = try await downloadEvent(client: client, roomId: roomId, eventId: eventId)
                 do {
                     eventData = try decryptEvent(eventData: eventData, database: database, roomId: roomId, userId: client.userId)
@@ -652,3 +657,26 @@ struct OidcTokenResponseJson: Decodable {
 enum DatabaseKeyError: Error { case keychain(OSStatus), invalidData }
 enum HttpRequestError: Error { case unexpectedStatus(Int) }
 enum DecryptError: Error { case invalidEvent, sessionNotFound, roomMismatch, libraryNotLoaded(String), failed(String) }
+
+/// Same keys as PushAccounts in the app's AppDelegate: the badge is the sum
+/// of every account's unread count.
+enum PushAccounts {
+    static let accountsKey = "hairychat.accounts"
+    static let unreadPrefix = "hairychat.unread."
+
+    static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
+
+    static var hasSeveral: Bool { (defaults?.stringArray(forKey: accountsKey)?.count ?? 0) > 1 }
+
+    static func setUnread(_ unread: Int, for clientName: String) -> Int {
+        guard let defaults = defaults else { return unread }
+        defaults.set(unread, forKey: unreadPrefix + clientName)
+        let accounts = defaults.stringArray(forKey: accountsKey)
+        return defaults.dictionaryRepresentation().reduce(0) { sum, entry in
+            guard entry.key.hasPrefix(unreadPrefix), let count = entry.value as? Int else { return sum }
+            let name = String(entry.key.dropFirst(unreadPrefix.count))
+            if let accounts = accounts, !accounts.isEmpty, !accounts.contains(name) { return sum }
+            return sum + count
+        }
+    }
+}

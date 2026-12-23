@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/account_window.dart';
 import 'package:fluffychat/utils/notifications/notification_background_handler.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
@@ -63,7 +64,7 @@ abstract class MacosDesktop {
           searchRequests.value++;
       }
     });
-    _invoke('setKeepRunning', keepRunning);
+    _invoke('setKeepRunning', keepRunning && !AccountWindow.isAccountWindow);
   }
 
   static void updateBadge(Iterable<Client> clients) {

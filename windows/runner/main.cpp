@@ -7,9 +7,21 @@
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
-  HANDLE single_instance = ::CreateMutexW(
-      nullptr, TRUE, L"io.github.basilelt.hairychat.single-instance");
-  if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+  std::vector<std::string> command_line_arguments =
+      GetCommandLineArguments();
+  std::string account_title;
+  bool account_window = false;
+  for (const auto& argument : command_line_arguments) {
+    if (argument.rfind("--account=", 0) == 0) account_window = true;
+    if (argument.rfind("--title=", 0) == 0) account_title = argument.substr(8);
+  }
+
+  // An account window is a process of its own next to the main window.
+  HANDLE single_instance = account_window
+      ? nullptr
+      : ::CreateMutexW(nullptr, TRUE,
+                       L"io.github.basilelt.hairychat.single-instance");
+  if (!account_window && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"HairyChat");
     if (existing) {
       if (::IsIconic(existing)) ::ShowWindow(existing, SW_RESTORE);
@@ -32,15 +44,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   flutter::DartProject project(L"data");
 
-  std::vector<std::string> command_line_arguments =
-      GetCommandLineArguments();
-
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(864, 720);
-  if (!window.CreateAndShow(L"HairyChat", origin, size)) {
+  std::wstring title = L"HairyChat";
+  if (!account_title.empty()) {
+    int length = ::MultiByteToWideChar(CP_UTF8, 0, account_title.c_str(), -1,
+                                       nullptr, 0);
+    std::wstring wide(length > 0 ? length - 1 : 0, L'\0');
+    ::MultiByteToWideChar(CP_UTF8, 0, account_title.c_str(), -1, wide.data(),
+                          length);
+    title += L" - " + wide;
+  }
+  if (!window.CreateAndShow(title, origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);

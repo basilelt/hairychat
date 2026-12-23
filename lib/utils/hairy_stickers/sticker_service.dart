@@ -41,6 +41,12 @@ class HairyStickerService extends ChangeNotifier {
     });
   }
 
+  static void detach(Client client) {
+    final service = _instances.remove(client);
+    service?._loginSub?.cancel();
+    service?._stop();
+  }
+
   StreamSubscription? _syncSub;
   StreamSubscription? _loginSub;
   Timer? _reconcileTimer;
