@@ -11,7 +11,8 @@ import 'package:matrix/matrix.dart';
 class StickerPickerDialog extends StatelessWidget {
   final Room room;
   final ImagePackUsage usage;
-  final void Function(ImagePackImageContent) onSelected;
+  final void Function(ImagePackImageContent sticker, String shortcode)
+  onSelected;
   final void Function(StickerItem)? onItemSelected;
 
   const StickerPickerDialog({
