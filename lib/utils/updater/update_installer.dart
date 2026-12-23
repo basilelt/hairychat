@@ -340,8 +340,9 @@ class UpdateInstaller {
       throw const UpdateException('Bundle version mismatch');
     }
     await dir.delete(recursive: true);
-    await File(p.join(staging.path, 'job'))
-        .writeAsString('$pid\n${zip.path}\n$dest\n');
+    await File(
+      p.join(staging.path, 'job'),
+    ).writeAsString('$pid\n${zip.path}\n$dest\n');
     final open = await Process.run('/usr/bin/open', ['-n', macosHelperPath]);
     if (open.exitCode != 0) {
       throw UpdateException('Could not start the updater: ${open.stderr}');
