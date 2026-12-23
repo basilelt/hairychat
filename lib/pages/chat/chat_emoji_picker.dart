@@ -79,7 +79,7 @@ class ChatEmojiPicker extends StatelessWidget {
                           ),
                           StickerPickerDialog(
                             room: controller.room,
-                            onSelected: (sticker) async {
+                            onSelected: (sticker, _) async {
                               final proceed = await showTrustUserInRoomDialog(
                                 context,
                                 controller.room,
@@ -103,7 +103,7 @@ class ChatEmojiPicker extends StatelessWidget {
                           StickerPickerDialog(
                             room: controller.room,
                             usage: ImagePackUsage.emoticon,
-                            onSelected: (_) {},
+                            onSelected: (_, _) {},
                             onItemSelected: (emote) => controller.typeEmoji(
                               Emoji(':${emote.shortcode}: ', emote.shortcode),
                             ),

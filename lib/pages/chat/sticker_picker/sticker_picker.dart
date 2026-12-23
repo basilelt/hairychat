@@ -18,7 +18,8 @@ const _recentTab = '__recent__';
 class HairyStickerPicker extends StatefulWidget {
   final Room room;
   final ImagePackUsage usage;
-  final void Function(ImagePackImageContent) onSelected;
+  final void Function(ImagePackImageContent sticker, String shortcode)
+  onSelected;
   final void Function(StickerItem)? onItemSelected;
 
   const HairyStickerPicker({
@@ -46,7 +47,7 @@ class _HairyStickerPickerState extends State<HairyStickerPicker> {
   void _select(HairyStickerService service, StickerItem item) {
     if (widget.usage == ImagePackUsage.sticker) service.addRecent(item);
     final cb = widget.onItemSelected;
-    cb == null ? widget.onSelected(item.toContent()) : cb(item);
+    cb == null ? widget.onSelected(item.toContent(), item.shortcode) : cb(item);
   }
 
   Future<void> _preview(
