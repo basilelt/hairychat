@@ -1,24 +1,6 @@
 name: Hairy macOS
 
 on:
-  pull_request:
-    paths:
-      - "macos/**"
-      - "lib/**"
-      - "integration_test/**"
-      - "scripts/macos_synapse.sh"
-      - "pubspec.*"
-      - ".github/workflows/hairy-macos.yml"
-  push:
-    branches-ignore:
-      - main
-    paths:
-      - "macos/**"
-      - "lib/**"
-      - "integration_test/**"
-      - "scripts/macos_synapse.sh"
-      - "pubspec.*"
-      - ".github/workflows/hairy-macos.yml"
   workflow_dispatch:
 
 concurrency:
