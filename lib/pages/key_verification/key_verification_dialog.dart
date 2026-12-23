@@ -27,6 +27,38 @@ class KeyVerificationDialog extends StatefulWidget {
 
   const KeyVerificationDialog({super.key, required this.request});
 
+  static bool canAcceptFromEvent(Event event) =>
+      event.type == EventTypes.Message &&
+      event.messageType == EventTypes.KeyVerificationRequest &&
+      event.senderId != event.room.client.userID &&
+      event.content.tryGet<String>('to') == event.room.client.userID &&
+      event.room.client.encryption != null &&
+      DateTime.now().difference(event.originServerTs) <
+          const Duration(minutes: 10);
+
+  static Future<void> acceptFromEvent(BuildContext context, Event event) async {
+    final encryption = event.room.client.encryption;
+    if (encryption == null) return;
+    final manager = encryption.keyVerificationManager;
+    var request = manager.getRequest(event.eventId);
+    if (request == null || request.isDone) {
+      request = KeyVerification(
+        encryption: encryption,
+        userId: event.senderId,
+        room: event.room,
+      );
+      await request.handlePayload(EventTypes.KeyVerificationRequest, {
+        ...event.content,
+        'timestamp': event.originServerTs.millisecondsSinceEpoch,
+      }, event.eventId);
+      if (request.state == KeyVerificationState.askAccept) {
+        manager.addRequest(request);
+      }
+    }
+    if (!context.mounted) return;
+    await KeyVerificationDialog(request: request).show(context);
+  }
+
   @override
   KeyVerificationPageState createState() => KeyVerificationPageState();
 }

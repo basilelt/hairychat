@@ -6,6 +6,7 @@
 import 'package:fluffychat/config/themes.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/chat/utd_dialog.dart';
+import 'package:fluffychat/pages/key_verification/key_verification_dialog.dart';
 import 'package:fluffychat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:flutter/gestures.dart';
@@ -90,6 +91,25 @@ class StateMessage extends StatelessWidget {
                                     ),
                                   ),
                                 ),
+                            ],
+                            if (KeyVerificationDialog.canAcceptFromEvent(
+                              event,
+                            )) ...[
+                              const TextSpan(text: '\n'),
+                              TextSpan(
+                                style: TextStyle(
+                                  color: theme.colorScheme.primary,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: theme.colorScheme.primary,
+                                ),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () =>
+                                      KeyVerificationDialog.acceptFromEvent(
+                                        context,
+                                        event,
+                                      ),
+                                text: L10n.of(context).accept,
+                              ),
                             ],
                             if (onExpand != null) ...[
                               const TextSpan(text: '\n'),
