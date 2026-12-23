@@ -83,6 +83,12 @@ class SettingsChatView extends StatelessWidget {
                 setting: AppSettings.showThumbnailsInTimeline,
               ),
               SettingsSwitchListTile.adaptive(
+                key: const ValueKey('settings_send_media_in_hd'),
+                title: L10n.of(context).sendMediaInHd,
+                subtitle: L10n.of(context).sendMediaInHdDescription,
+                setting: AppSettings.sendMediaInHd,
+              ),
+              SettingsSwitchListTile.adaptive(
                 key: const ValueKey('settings_fit_discord_limit'),
                 title: L10n.of(context).fitDiscordLimit,
                 subtitle: L10n.of(context).fitDiscordLimitDescription,

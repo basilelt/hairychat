@@ -40,6 +40,7 @@ enum AppSettings<T> {
   fontSizeFactor<double>('chat.fluffy.font_size_factor', 1.0),
   hideRedactedEvents<bool>('chat.fluffy.hideRedactedEvents', false),
   hideUnknownEvents<bool>('chat.fluffy.hideUnknownEvents', true),
+  sendMediaInHd<bool>('chat.hairy.send_media_in_hd', true),
   fitDiscordLimit<bool>('chat.hairy.fit_discord_limit', false),
   fitTargetMb<double>('chat.hairy.fit_target_mb', 20.0),
   chatListWidth<double>('chat.hairy.chat_list_width', 380.0),
