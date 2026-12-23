@@ -707,18 +707,16 @@ class Message extends StatelessWidget {
                                                   icon: const Icon(
                                                     Icons.add_reaction_outlined,
                                                   ),
-                                                  tooltip: L10n.of(
-                                                    context,
-                                                  ).customReaction,
+                                                  tooltip: L10n.of(context)
+                                                      .customReaction,
                                                   onPressed: () async {
                                                     final emoji = await showAdaptiveBottomSheet<String>(
                                                       context: context,
                                                       builder: (context) => Scaffold(
                                                         appBar: AppBar(
                                                           title: Text(
-                                                            L10n.of(
-                                                              context,
-                                                            ).customReaction,
+                                                            L10n.of(context)
+                                                                .customReaction,
                                                           ),
                                                           leading: CloseButton(
                                                             onPressed: () =>
@@ -752,16 +750,10 @@ class Message extends StatelessWidget {
                                                                   child: TabBarView(
                                                                     children: [
                                                                       EmojiPicker(
-                                                                        onEmojiSelected:
-                                                                            (
-                                                                              _,
-                                                                              emoji,
-                                                                            ) =>
-                                                                                Navigator.of(
-                                                                                  context,
-                                                                                ).pop(
-                                                                                  emoji.emoji,
-                                                                                ),
+                                                                        onEmojiSelected: (
+                                                                          _,
+                                                                          emoji,
+                                                                        ) => Navigator.of(context).pop(emoji.emoji),
                                                                         config: Config(
                                                                           locale: Localizations.localeOf(
                                                                             context,
@@ -770,9 +762,27 @@ class Message extends StatelessWidget {
                                                                             backgroundColor:
                                                                                 Colors.transparent,
                                                                           ),
-                                                                          bottomActionBarConfig: const BottomActionBarConfig(
-                                                                            enabled:
+                                                                          bottomActionBarConfig: BottomActionBarConfig(
+                                                                            showBackspaceButton:
                                                                                 false,
+                                                                            backgroundColor:
+                                                                                theme.colorScheme.surface,
+                                                                            buttonColor:
+                                                                                theme.colorScheme.primary,
+                                                                            buttonIconColor:
+                                                                                theme.colorScheme.onPrimary,
+                                                                          ),
+                                                                          searchViewConfig: SearchViewConfig(
+                                                                            backgroundColor:
+                                                                                theme.colorScheme.surface,
+                                                                            buttonIconColor:
+                                                                                theme.colorScheme.onSurface,
+                                                                            inputTextStyle: TextStyle(
+                                                                              color: theme.colorScheme.onSurface,
+                                                                            ),
+                                                                            hintText: L10n.of(
+                                                                              context,
+                                                                            ).search,
                                                                           ),
                                                                           categoryViewConfig: CategoryViewConfig(
                                                                             initCategory:
@@ -805,15 +815,9 @@ class Message extends StatelessWidget {
                                                                             .room,
                                                                         usage: ImagePackUsage
                                                                             .emoticon,
-                                                                        onSelected:
-                                                                            (
-                                                                              sticker,
-                                                                            ) =>
-                                                                                Navigator.of(
-                                                                                  context,
-                                                                                ).pop(
-                                                                                  sticker.url.toString(),
-                                                                                ),
+                                                                        onSelected: (sticker) => Navigator.of(
+                                                                          context,
+                                                                        ).pop(sticker.url.toString()),
                                                                       ),
                                                                     ],
                                                                   ),
