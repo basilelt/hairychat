@@ -37,6 +37,17 @@ class AppDelegate: FlutterAppDelegate {
     NSApp.windows.first(where: { $0 is MainFlutterWindow })?.makeKeyAndOrderFront(nil)
   }
 
+  /// Accounts in their own window run as another instance of the app.
+  func openAccountWindow(arguments: [String]) {
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.createsNewApplicationInstance = true
+    configuration.arguments = arguments
+    NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) {
+      _, error in
+      if let error = error { NSLog("Opening an account window failed: \(error)") }
+    }
+  }
+
   func setBadge(_ count: Int) {
     NSApp.dockTile.badgeLabel = count > 0 ? String(count) : ""
   }

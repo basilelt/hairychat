@@ -1502,6 +1502,8 @@
         "placeholders": {}
     },
     "oneClientLoggedOut": "One of your clients has been logged out",
+    "openInNewWindow": "Open in new window",
+    "openInAnotherWindow": "Open in another window",
     "addAccount": "Add account",
     "editBundlesForAccount": "Edit bundles for this account",
     "addToBundle": "Add to bundle",

@@ -952,6 +952,16 @@ class ChatListController extends State<ChatList>
     _clientStream.add(client);
   }
 
+  Future<void> openInNewWindow(Client client) async {
+    final matrix = Matrix.of(context);
+    await showFutureLoadingDialog(
+      context: context,
+      future: () => matrix.openInNewWindow(client),
+    );
+    if (!mounted) return;
+    setActiveClient(matrix.client);
+  }
+
   void setActiveBundle(String bundle) {
     context.go('/rooms');
     setState(() {

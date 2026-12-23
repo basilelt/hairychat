@@ -312,20 +312,37 @@ class BackgroundPush {
     } else {
       for (final client in clients) {
         Logs().d('SetupPush for Client ${client.clientName}');
-        if (client.onLoginStateChanged.value != LoginState.loggedIn ||
-            !PlatformInfos.isMobile ||
-            matrix == null) {
-          return;
-        }
+        if (!PlatformInfos.isMobile || matrix == null) return;
         // Do not setup unifiedpush if this has been initialized by
         // an unifiedpush action
-        if (upAction) {
-          return;
-        }
+        if (upAction) return;
+        if (client.onLoginStateChanged.value != LoginState.loggedIn) continue;
         await setupFirebase(client);
       }
     }
     openRoomFromNotification();
+  }
+
+  /// Registers a pusher for an account added after the app started, on the
+  /// push service the other accounts already use.
+  Future<void> setupPushForClient(Client client) async {
+    if (!PlatformInfos.isMobile) return;
+    try {
+      final upEndpoint = AppSettings.unifiedPushEndpoint.value;
+      if (PlatformInfos.isAndroid &&
+          AppSettings.unifiedPushRegistered.value &&
+          upEndpoint.isNotEmpty) {
+        await setupPusher(
+          client: client,
+          gatewayUrl: await _upGateway(upEndpoint),
+          token: upEndpoint,
+        );
+        return;
+      }
+      await setupFirebase(client);
+    } catch (e, s) {
+      Logs().e('[Push] Unable to set up push for ${client.clientName}', e, s);
+    }
   }
 
   void openRoomFromNotification({bool newActivity = false}) {
@@ -459,6 +476,20 @@ class BackgroundPush {
       await _upUnregistered(i);
       return;
     }
+    final endpoint = await _upGateway(newEndpoint);
+
+    for (final client in clients) {
+      await setupPusher(
+        client: client,
+        gatewayUrl: endpoint,
+        token: newEndpoint,
+      );
+    }
+    await AppSettings.unifiedPushEndpoint.setItem(newEndpoint);
+    await AppSettings.unifiedPushRegistered.setItem(true);
+  }
+
+  Future<String> _upGateway(String newEndpoint) async {
     var endpoint =
         'https://matrix.gateway.unifiedpush.org/_matrix/push/v1/notify';
     try {
@@ -481,16 +512,7 @@ class BackgroundPush {
       );
     }
     Logs().i('[Push] UnifiedPush using endpoint $endpoint');
-
-    for (final client in clients) {
-      await setupPusher(
-        client: client,
-        gatewayUrl: endpoint,
-        token: newEndpoint,
-      );
-    }
-    await AppSettings.unifiedPushEndpoint.setItem(newEndpoint);
-    await AppSettings.unifiedPushRegistered.setItem(true);
+    return endpoint;
   }
 
   Future<void> _upUnregistered(String i) async {

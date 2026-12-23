@@ -139,7 +139,11 @@ Future<void> _tryPushHelper(
   final event = await loadPushEvent(client, notification);
 
   final unread = notification.unreadCount;
-  if (unread != null) updateAppBadge(unread);
+  if (unread != null) await updateAppBadgeForClient(client.clientName, unread);
+  final accountLabel =
+      (store.getStringList(ClientManager.clientNamespace)?.length ?? 1) > 1
+      ? client.userID
+      : null;
 
   if (event == null) {
     Logs().v('Notification is a clearing indicator.');
@@ -269,6 +273,7 @@ Future<void> _tryPushHelper(
     AppConfig.pushNotificationsChannelId,
     l10n.incomingMessages,
     number: notification.counts?.unread,
+    subText: accountLabel,
     category: AndroidNotificationCategory.message,
     shortcutId: event.room.id,
     styleInformation:
@@ -329,6 +334,7 @@ Future<void> _tryPushHelper(
       : null;
   final iOSPlatformChannelSpecifics = DarwinNotificationDetails(
     sound: 'notification.caf',
+    subtitle: accountLabel,
     threadIdentifier: '${notification.clientName}_${notification.roomId}',
     categoryIdentifier: 'message',
     attachments: iOSAttachmentPath == null
@@ -430,6 +436,40 @@ Future<void> _showFallbackNotification(
       notification.eventId,
     ).toString(),
   );
+}
+
+const _unreadNamespace = 'hairychat.unread';
+
+/// Push counts are per account: the badge shows the sum over all accounts.
+Future<int> updateAppBadgeForClient(String clientName, int unread) async {
+  if (PlatformInfos.isIOS) {
+    final total = await Apns.setUnread(clientName, unread) ?? unread;
+    updateAppBadge(total);
+    return total;
+  }
+  final store = AppSettings.store;
+  await store.reload();
+  await store.setInt('$_unreadNamespace.$clientName', unread);
+  final names = store.getStringList(ClientManager.clientNamespace) ?? [];
+  final total = {
+    clientName,
+    ...names,
+  }.map((name) => store.getInt('$_unreadNamespace.$name') ?? 0).sum;
+  updateAppBadge(total);
+  return total;
+}
+
+Future<void> clearUnreadBadge(String clientName) async {
+  if (!PlatformInfos.isMobile) return;
+  try {
+    if (PlatformInfos.isIOS) {
+      await Apns.setUnread(clientName, null);
+      return;
+    }
+    await AppSettings.store.remove('$_unreadNamespace.$clientName');
+  } catch (e, s) {
+    Logs().w('Unable to clear the unread count of $clientName', e, s);
+  }
 }
 
 void updateAppBadge(int unreadCount) {

@@ -80,6 +80,20 @@ abstract class Apns {
         'roomId': roomId,
       });
 
+  /// Stores the unread count of one account where the notification service
+  /// extension also writes it, and returns the sum over all accounts. A null
+  /// [unread] forgets the account.
+  static Future<int?> setUnread(String clientName, int? unread) =>
+      _channel.invokeMethod<int>('setUnread', {
+        'clientName': clientName,
+        'unread': unread,
+      });
+
+  /// Tells the notification service extension which accounts exist, so it
+  /// labels notifications with the account when there are several.
+  static Future<void> setAccounts(List<String> clientNames) =>
+      _channel.invokeMethod('setAccounts', clientNames);
+
   static void onForegroundPush(
     Future<void> Function(Map<String, Object?> payload) handler,
   ) {

@@ -6,6 +6,7 @@
 import 'dart:convert';
 
 import 'package:async/async.dart';
+import 'package:fluffychat/utils/account_window.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -120,6 +121,17 @@ enum AppSettings<T> {
   static SharedPreferences get store => _store!;
   static SharedPreferences? _store;
 
+  /// Desktop accounts in their own window are processes sharing this store.
+  /// Each keeps a copy and writes all of it back, so read the others' writes
+  /// first.
+  static Future<void> reloadIfShared() async {
+    if (AccountWindow.isAccountWindow ||
+        (AccountWindow.isSupported &&
+            store.containsKey(AccountWindow.detachedKey))) {
+      await store.reload();
+    }
+  }
+
   static Map<String, Object?>? _platformConfiguration;
 
   T get defaultValue {
@@ -204,7 +216,10 @@ extension AppSettingsBoolNExtension on AppSettings<bool?> {
     return value.asValue?.value;
   }
 
-  Future<void> setItem(bool value) => AppSettings.store.setBool(key, value);
+  Future<void> setItem(bool value) async {
+    await AppSettings.reloadIfShared();
+    await AppSettings.store.setBool(key, value);
+  }
 }
 
 extension AppSettingsBoolExtension on AppSettings<bool> {
@@ -221,7 +236,10 @@ extension AppSettingsBoolExtension on AppSettings<bool> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(bool value) => AppSettings.store.setBool(key, value);
+  Future<void> setItem(bool value) async {
+    await AppSettings.reloadIfShared();
+    await AppSettings.store.setBool(key, value);
+  }
 }
 
 extension AppSettingsStringExtension on AppSettings<String> {
@@ -238,7 +256,10 @@ extension AppSettingsStringExtension on AppSettings<String> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(String value) => AppSettings.store.setString(key, value);
+  Future<void> setItem(String value) async {
+    await AppSettings.reloadIfShared();
+    await AppSettings.store.setString(key, value);
+  }
 }
 
 extension AppSettingsIntExtension on AppSettings<int> {
@@ -255,7 +276,10 @@ extension AppSettingsIntExtension on AppSettings<int> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(int value) => AppSettings.store.setInt(key, value);
+  Future<void> setItem(int value) async {
+    await AppSettings.reloadIfShared();
+    await AppSettings.store.setInt(key, value);
+  }
 }
 
 extension AppSettingsDoubleExtension on AppSettings<double> {
@@ -272,7 +296,10 @@ extension AppSettingsDoubleExtension on AppSettings<double> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(double value) => AppSettings.store.setDouble(key, value);
+  Future<void> setItem(double value) async {
+    await AppSettings.reloadIfShared();
+    await AppSettings.store.setDouble(key, value);
+  }
 }
 
 extension AppSettingsStringListExtension on AppSettings<List<String>> {
@@ -289,6 +316,8 @@ extension AppSettingsStringListExtension on AppSettings<List<String>> {
     return value.asValue?.value ?? defaultValue;
   }
 
-  Future<void> setItem(List<String> value) =>
-      AppSettings.store.setStringList(key, value);
+  Future<void> setItem(List<String> value) async {
+    await AppSettings.reloadIfShared();
+    await AppSettings.store.setStringList(key, value);
+  }
 }

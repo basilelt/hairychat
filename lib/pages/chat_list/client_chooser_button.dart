@@ -5,6 +5,7 @@
 
 import 'package:async/async.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/utils/account_window.dart';
 import 'package:fluffychat/widgets/avatar.dart';
 import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
@@ -127,7 +128,19 @@ class ClientChooserButton extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (client != matrix.client &&
+                            client.unreadNotificationCount > 0)
+                          Badge.count(count: client.unreadNotificationCount),
                         const SizedBox(width: 12),
+                        if (matrix.canOpenAccountWindows)
+                          IconButton(
+                            icon: const Icon(Icons.open_in_new_outlined),
+                            tooltip: L10n.of(context).openInNewWindow,
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              controller.openInNewWindow(client);
+                            },
+                          ),
                         IconButton(
                           icon: const Icon(Icons.edit_outlined),
                           onPressed: () => controller.editBundlesForAccount(
@@ -142,16 +155,40 @@ class ClientChooserButton extends StatelessWidget {
               ),
             ),
       ],
-      PopupMenuItem(
-        value: SettingsAction.addAccount,
-        child: Row(
-          children: [
-            const Icon(Icons.person_add_outlined),
-            const SizedBox(width: 18),
-            Text(L10n.of(context).addAccount),
-          ],
+      for (final userId in matrix.accountsInOtherWindows.values)
+        PopupMenuItem(
+          enabled: false,
+          child: Row(
+            children: [
+              Avatar(name: userId.localpart ?? userId, size: 32),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: .start,
+                  mainAxisSize: .min,
+                  children: [
+                    Text(userId, overflow: TextOverflow.ellipsis),
+                    Text(
+                      L10n.of(context).openInAnotherWindow,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+      if (!AccountWindow.isAccountWindow)
+        PopupMenuItem(
+          value: SettingsAction.addAccount,
+          child: Row(
+            children: [
+              const Icon(Icons.person_add_outlined),
+              const SizedBox(width: 18),
+              Text(L10n.of(context).addAccount),
+            ],
+          ),
+        ),
     ];
   }
 
@@ -160,8 +197,7 @@ class ClientChooserButton extends StatelessWidget {
     final matrix = Matrix.of(context);
     final client = Result(() => matrix.client).asValue?.value;
 
-    var clientCount = 0;
-    matrix.accountBundles.forEach((key, value) => clientCount += value.length);
+    final otherClients = matrix.widget.clients.where((c) => c != client);
     return FutureBuilder<Profile>(
       future: client?.isLogged() == true ? client?.fetchOwnProfile() : null,
       builder: (context, snapshot) => Material(
@@ -173,10 +209,18 @@ class ClientChooserButton extends StatelessWidget {
           tooltip: L10n.of(context).accountsAndSettings,
           onSelected: (o) => _clientSelected(o, context),
           itemBuilder: _bundleMenuItems,
-          icon: Avatar(
-            mxContent: snapshot.data?.avatarUrl,
-            name: snapshot.data?.displayName ?? client?.userID?.localpart,
-            size: 32,
+          icon: StreamBuilder(
+            stream: StreamGroup.merge(otherClients.map((c) => c.onSync.stream)),
+            builder: (context, _) => Badge(
+              isLabelVisible: otherClients.any(
+                (c) => c.unreadNotificationCount > 0,
+              ),
+              child: Avatar(
+                mxContent: snapshot.data?.avatarUrl,
+                name: snapshot.data?.displayName ?? client?.userID?.localpart,
+                size: 32,
+              ),
+            ),
           ),
         ),
       ),
@@ -212,6 +256,19 @@ class ClientChooserButton extends StatelessWidget {
       }
     }
   }
+}
+
+extension on Client {
+  int get unreadNotificationCount => rooms.fold(
+    0,
+    (count, room) =>
+        count +
+        switch (room.membership) {
+          Membership.join => room.notificationCount,
+          Membership.invite => 1,
+          _ => 0,
+        },
+  );
 }
 
 enum SettingsAction {
