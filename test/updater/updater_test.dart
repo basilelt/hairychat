@@ -100,8 +100,7 @@ void main() {
     test('plainNotes strips markdown syntax', () {
       final r = ReleaseInfo.fromJson({
         ...releaseJson(),
-        'body':
-            "## What's Changed\r\n* **Voice** fixes by @someone in [#12](https://example.com/12)\r\n\r\n\r\n\r\n**Full Changelog**: `v1...v2`",
+        'body': "## What's Changed\r\n* **Voice** fixes by @someone in [#12](https://example.com/12)\r\n\r\n\r\n\r\n**Full Changelog**: `v1...v2`",
       })!;
       expect(
         r.plainNotes,
@@ -156,9 +155,8 @@ void main() {
         expect(p.asset!.name, endsWith('linux-${arch.name}.AppImage'));
       }
       expect(
-        plan(
-          const UpdateEnvironment(os: UpdateOs.linux, arch: UpdateArch.x64),
-        ).kind,
+        plan(const UpdateEnvironment(os: UpdateOs.linux, arch: UpdateArch.x64))
+            .kind,
         UpdateKind.releasePage,
       );
     });
@@ -469,28 +467,25 @@ void main() {
       addTearDown(() => tmp.delete(recursive: true));
       final bin = Directory('${tmp.path}/bin')..createSync();
       for (final (name, body) in [
-        ('plutil', 'echo io.example.app'),
+        ('ditto', 'mkdir -p "\$4" && cp -R "\$3"/. "\$4"'),
         ('xattr', 'echo "xattr \$*" >> "${tmp.path}/log"'),
         ('open', 'echo "open \$*" >> "${tmp.path}/log"'),
       ]) {
         File('${bin.path}/$name').writeAsStringSync('#!/bin/sh\n$body\n');
         await Process.run('chmod', ['+x', '${bin.path}/$name']);
       }
+      final apps = Directory('${tmp.path}/Apps')..createSync();
+      final dest = '${apps.path}/H.app';
       final helper = File(
-        '${tmp.path}/Run.app/Contents/Helpers/HairyUpdater.app/Contents/MacOS/HairyUpdater',
+        '$dest/Contents/Helpers/HairyUpdater.app/Contents/MacOS/HairyUpdater',
       )..createSync(recursive: true);
       File('macos/HairyUpdater/HairyUpdater').copySync(helper.path);
-      final data = Directory(
-        '${tmp.path}/home/Library/Containers/io.example.app/Data',
-      )..createSync(recursive: true);
-      Directory('${data.path}/new/Contents').createSync(recursive: true);
-      File('${data.path}/new/Contents/v').writeAsStringSync('new');
-      Directory('${tmp.path}/Apps/H.app/Contents').createSync(recursive: true);
-      File('${tmp.path}/Apps/H.app/Contents/v').writeAsStringSync('old');
-      final job = File('${data.path}/hairychat-update.job')
-        ..writeAsStringSync(
-          '99999999\n${data.path}/new\n${tmp.path}/Apps/H.app\n',
-        );
+      File('$dest/Contents/v').writeAsStringSync('old');
+      final staging = UpdateInstaller.macosStagingPath(dest);
+      Directory('$staging/H.zip/H.app/Contents').createSync(recursive: true);
+      File('$staging/H.zip/H.app/Contents/v').writeAsStringSync('new');
+      File('$staging/job')
+          .writeAsStringSync('99999999\n$staging/H.zip\n$dest\n');
       final r = await Process.run(
         '/bin/sh',
         [helper.path],
@@ -499,17 +494,18 @@ void main() {
           'PATH': '${bin.path}:${Platform.environment['PATH']}',
         },
       );
-      final updateLog = File('${data.path}/hairychat-update.log');
-      expect(r.exitCode, 0, reason: updateLog.readAsStringSync());
-      expect(
-        File('${tmp.path}/Apps/H.app/Contents/v').readAsStringSync(),
-        'new',
+      final updateLog = File(
+        '${tmp.path}/home/Library/Logs/HairyChat-update.log',
       );
-      expect(Directory('${tmp.path}/Apps').listSync().length, 1);
-      expect(job.existsSync(), isFalse);
+      expect(r.exitCode, 0, reason: updateLog.readAsStringSync());
+      expect(File('$dest/Contents/v').readAsStringSync(), 'new');
+      expect(apps.listSync().map((e) => e.path), [dest]);
       final log = File('${tmp.path}/log').readAsStringSync();
-      expect(log, contains('xattr -dr com.apple.quarantine ${data.path}/new'));
-      expect(log, contains('open ${tmp.path}/Apps/H.app'));
+      expect(
+        log,
+        contains('xattr -dr com.apple.quarantine $staging/new/H.app'),
+      );
+      expect(log, contains('open $dest'));
     });
   }, skip: Platform.isWindows);
 }

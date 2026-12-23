@@ -287,13 +287,16 @@ class UpdateInstaller {
     CancelToken? cancel,
   ) async {
     final dest = env.macosBundlePath!;
-    final dir = await _updateDir();
+    final staging = Directory(macosStagingPath(dest));
+    if (await staging.exists()) await staging.delete(recursive: true);
+    await staging.create(recursive: true);
     final zip = await service.download(
       asset,
-      File(p.join(dir.path, asset.name)),
+      File(p.join(staging.path, asset.name)),
       onProgress: onProgress,
       cancel: cancel,
     );
+    final dir = await _updateDir();
     final extracted = Directory(p.join(dir.path, 'extracted'));
     final unzip = await Process.run('ditto', [
       '-x',
@@ -336,7 +339,9 @@ class UpdateInstaller {
     if (await plist('CFBundleShortVersionString') != release.version.core) {
       throw const UpdateException('Bundle version mismatch');
     }
-    await File(macosUpdateJobPath).writeAsString('$pid\n$app\n$dest\n');
+    await dir.delete(recursive: true);
+    await File(p.join(staging.path, 'job'))
+        .writeAsString('$pid\n${zip.path}\n$dest\n');
     final open = await Process.run('/usr/bin/open', ['-n', macosHelperPath]);
     if (open.exitCode != 0) {
       throw UpdateException('Could not start the updater: ${open.stderr}');
@@ -344,9 +349,10 @@ class UpdateInstaller {
     return InstallResult.macosSwapScheduled;
   }
 
-  /// Sandboxed, HOME is the app container, where the helper looks for it.
-  static String get macosUpdateJobPath =>
-      p.join(Platform.environment['HOME']!, 'hairychat-update.job');
+  /// Next to the installed app, where the sandbox may write and the helper
+  /// may read: the helper cannot read HairyChat's container.
+  static String macosStagingPath(String dest) =>
+      p.join(p.dirname(dest), '.hairychat-update');
 }
 
 @visibleForTesting

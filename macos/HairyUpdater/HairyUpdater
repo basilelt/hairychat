@@ -1,35 +1,49 @@
 #!/bin/sh
 # Launched through LaunchServices so it runs outside HairyChat's App Sandbox,
 # which blocks writing into app bundles and clearing quarantine. LaunchServices
-# drops arguments from sandboxed callers, so the request comes as a job file in
-# HairyChat's container.
+# drops arguments from sandboxed callers, so the request comes as a job file.
+# It is staged next to the installed app, not in HairyChat's container: macOS
+# denies other apps access to a container unless they share its Team ID.
 app=$(cd "$(dirname "$0")/../../../../.." && pwd)
-id=$(plutil -extract CFBundleIdentifier raw -o - "$app/Contents/Info.plist")
-for job in "$HOME/Library/Containers/$id/Data/hairychat-update.job" "$HOME/hairychat-update.job"; do
-  [ -f "$job" ] && break
+for staging in "$(dirname "$app")/.hairychat-update" /Applications/.hairychat-update "$HOME/Applications/.hairychat-update"; do
+  [ -f "$staging/job" ] && break
 done
-[ -f "$job" ] || exit 1
-exec >>"$(dirname "$job")/hairychat-update.log" 2>&1
-{ read -r pid; read -r new; read -r dest; } <"$job"
-rm -f "$job"
-echo "$(date) update $dest from $new"
+mkdir -p "$HOME/Library/Logs"
+exec >>"$HOME/Library/Logs/HairyChat-update.log" 2>&1
+echo "$(date) helper started from $app"
+[ -f "$staging/job" ] || { echo "no job found"; exit 1; }
+{ read -r pid; read -r zip; read -r dest; } <"$staging/job"
+rm -f "$staging/job"
+echo "update $dest from $zip"
 case "$dest" in *.app) ;; *) echo "refusing $dest"; exit 1 ;; esac
-[ -d "$new" ] || { echo "missing $new"; exit 1; }
 n=0
 while kill -0 "$pid" 2>/dev/null; do
   n=$((n + 1))
-  [ "$n" -gt 200 ] && exit 1
+  [ "$n" -gt 200 ] && { echo "app still running"; exit 1; }
   sleep 0.3
 done
 sleep 1
+rm -rf "$staging/new"
+if ! ditto -x -k "$zip" "$staging/new"; then
+  echo "unzip failed"
+  open "$dest"
+  exit 1
+fi
+new=$(find "$staging/new" -maxdepth 1 -name '*.app' | head -n 1)
+[ -d "$new" ] || { echo "no app in $zip"; open "$dest"; exit 1; }
 xattr -dr com.apple.quarantine "$new"
 old="$dest.old.$$"
 if mv "$dest" "$old"; then
   if mv "$new" "$dest"; then
-    rm -rf "$old"
+    rm -rf "$old" "$staging"
+    echo "swapped"
   else
+    echo "moving the new app failed, restoring"
     rm -rf "$dest"
     mv "$old" "$dest"
   fi
+else
+  echo "moving $dest aside failed"
+  open -R "$new"
 fi
 open "$dest"
