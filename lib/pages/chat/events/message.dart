@@ -776,8 +776,21 @@ class Message extends StatelessWidget {
                                                                               emojiViewConfig: const EmojiViewConfig(
                                                                                 backgroundColor: Colors.transparent,
                                                                               ),
-                                                                              bottomActionBarConfig: const BottomActionBarConfig(
-                                                                                enabled: false,
+                                                                              bottomActionBarConfig: BottomActionBarConfig(
+                                                                                showBackspaceButton: false,
+                                                                                backgroundColor: theme.colorScheme.surface,
+                                                                                buttonColor: theme.colorScheme.primary,
+                                                                                buttonIconColor: theme.colorScheme.onPrimary,
+                                                                              ),
+                                                                              searchViewConfig: SearchViewConfig(
+                                                                                backgroundColor: theme.colorScheme.surface,
+                                                                                buttonIconColor: theme.colorScheme.onSurface,
+                                                                                inputTextStyle: TextStyle(
+                                                                                  color: theme.colorScheme.onSurface,
+                                                                                ),
+                                                                                hintText: L10n.of(
+                                                                                  context,
+                                                                                ).search,
                                                                               ),
                                                                               categoryViewConfig: CategoryViewConfig(
                                                                                 initCategory: Category.SMILEYS,
