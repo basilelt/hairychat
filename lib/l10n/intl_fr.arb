@@ -2994,5 +2994,6 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "groupNameHint": "Les passionnés de biscuits"
 }

@@ -77,6 +77,8 @@ abstract class FluffyThemes {
         ? colorScheme.surfaceContainerHighest
         : colorScheme.surfaceContainer;
     return ThemeData(
+      // Only registered in screenshot tests, which have no system font fallback.
+      fontFamilyFallback: const ['NotoColorEmoji'],
       visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
       listTileTheme: ListTileThemeData(dense: compact),
       useMaterial3: true,
@@ -154,7 +156,10 @@ abstract class FluffyThemes {
           foregroundColor: colorScheme.onSecondaryContainer,
           elevation: 0,
           padding: const EdgeInsets.all(16),
-          textStyle: const TextStyle(fontSize: 16),
+          // Based on the platform typography to keep its font family.
+          textStyle: Typography.material2021().black.labelLarge?.copyWith(
+            fontSize: 16,
+          ),
         ),
       ),
     );
