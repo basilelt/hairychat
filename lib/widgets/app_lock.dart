@@ -53,7 +53,8 @@ class AppLock extends State<AppLockWidget> with WidgetsBindingObserver {
   }
 
   Future<void> _checkLoggedIn(_) async {
-    if (widget.isLoggedIn) return;
+    // No pin means nothing to clear, and secure storage may be unavailable (snap).
+    if (widget.isLoggedIn || _pincode == null) return;
 
     try {
       await changePincode(null);
