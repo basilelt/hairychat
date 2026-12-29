@@ -188,7 +188,8 @@ class MessageContent extends StatelessWidget {
                 : event
                       .calcUnlocalizedBody(hideReply: true)
                       .replaceAll('<', '&lt;')
-                      .replaceAll('>', '&gt;');
+                      .replaceAll('>', '&gt;')
+                      .replaceAll('\n', '<br/>');
             if (event.messageType == MessageTypes.Emote) {
               html = '* $html';
             }

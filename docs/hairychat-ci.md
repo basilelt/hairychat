@@ -49,15 +49,15 @@ How SideStore re-signs the extensions build for a paid account (bundle id, app g
 
 ### Push on a paid SideStore install
 
-iOS builds without FCM register directly with APNs and set a pusher with app id `io.github.basilelt.hairychat-ios.<device id>`, the base64 device token as pushkey and format `event_id_only`. The pusher's `default_payload` makes the push a mutable alert carrying `client_name`, so the notification extension can fetch, decrypt and show the message.
+iOS builds without FCM register directly with APNs and set a pusher with app id `io.github.basilelt.hairychat-ios`, the base64 device token as pushkey and format `event_id_only`. The pusher's `default_payload` makes the push a mutable alert carrying `client_name`, so the notification extension can fetch, decrypt and show the message.
 
 1. In the Apple developer portal, create an APNs auth key (Keys, Apple Push Notifications service) and download the `.p8`. One key works for every bundle id in the team.
 2. Install from `source-paid.json`, log in, then open Settings, Notifications and tap the HairyChat pusher. It shows `apns_topic` (the bundle id SideStore signed the app with) and `apns_environment` (expected to be `development`, since SideStore signs with a development certificate). If `apns_environment` is empty, the profile has no push entitlement and APNs registration fails: SideStore did not enable push on the App ID, and only a build signed in CI (TestFlight or ad hoc) can get push.
-3. Add the app to Sygnal. The glob must not overlap the Android one, because Sygnal rejects app ids that match two entries:
+3. Add the app to Sygnal. The app id must not match the Android entries, because Sygnal rejects app ids that match two entries:
 
    ```yaml
    apps:
-     io.github.basilelt.hairychat-ios.*:
+     io.github.basilelt.hairychat-ios:
        type: apns
        keyfile: /path/to/AuthKey_KEYID.p8
        key_id: KEYID

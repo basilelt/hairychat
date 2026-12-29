@@ -31,7 +31,7 @@ Send a notification to the gateway directly (replace URL and pushkey):
       "notification": {
         "event_id": "$event", "room_id": "!room:server",
         "counts": {"unread": 1}, "prio": "high",
-        "devices": [{"app_id": "io.github.basilelt.hairychat.DEVICEID", "pushkey": "PUSHKEY",
+        "devices": [{"app_id": "io.github.basilelt.hairychat", "pushkey": "PUSHKEY",
                      "data": {"client_name": "HairyChat"}}]
       }}'
 
