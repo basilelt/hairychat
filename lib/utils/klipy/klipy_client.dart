@@ -70,8 +70,9 @@ KlipyGif? parseKlipyItem(Object? raw) {
     preview ??= _file(file, size, ['webp', 'gif']);
   }
   KlipyFile? send;
-  for (final size in ['md', 'hd', 'sm']) {
-    for (final format in ['gif', 'webp']) {
+  // Bridges convert GIFs to video but fail on animated WebP, so any GIF wins.
+  for (final format in ['gif', 'webp']) {
+    for (final size in ['md', 'hd', 'sm', 'xs']) {
       final f = _file(file, size, [format]);
       if (f != null && (f.size ?? 0) <= klipyMaxSendBytes) {
         send ??= f;
