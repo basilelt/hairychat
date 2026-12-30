@@ -13,7 +13,7 @@ environment:
   sdk: ">=3.11.1 <4.0.0"
 
 dependencies:
-  archive: ^4.7.1
+  archive: ^4.8.3
   async: ^2.13.1
   audio_service: ^0.18.18
   audio_session: ^0.2.4
@@ -64,7 +64,7 @@ dependencies:
   highlight: ^0.7.0
   html: ^0.15.8
   http: ^1.7.0
-  image: ^4.13.1
+  image: ^4.15.1
   image_picker: ^1.2.4
   intl: 0.20.3
   just_audio: ^0.10.6
